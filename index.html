@@ -840,30 +840,42 @@ function renderAir(v10,v25){
   apply('pm25-dot','pm25-grade','pm25-val',v25,i25);
   renderGuide(Math.max(i10,i25));
 }
-function fetchAir(){
-  var url='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+cfg.lat+'&longitude='+cfg.lon+'&hourly=pm10,pm2_5&timezone=Asia%2FSeoul&forecast_days=1';
-  var xhr=new XMLHttpRequest(); xhr.open('GET',url,true);
+function airSet(msg){document.getElementById('air-update').textContent=msg;}
+function airApply(d,label){
+  if(!d||!d.hourly||!Array.isArray(d.hourly.pm10)||!Array.isArray(d.hourly.pm2_5)){return false;}
+  var p10=d.hourly.pm10, p25=d.hourly.pm2_5, tm=d.hourly.time||[];
+  var n=new Date();
+  var key=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate())+'T'+pad(n.getHours())+':00';
+  var idx=-1;
+  for(var i=0;i<tm.length;i++){ if(tm[i]===key){idx=i;break;} }
+  if(idx<0){ if(tm.length) return false; idx=Math.min(n.getHours(),p10.length-1); }
+  while(idx>0&&(typeof p10[idx]!=='number'||typeof p25[idx]!=='number'))idx--;
+  if(typeof p10[idx]!=='number'||typeof p25[idx]!=='number') return false;
+  renderAir(p10[idx],p25[idx]);
+  airSet(label+' '+pad(n.getHours())+':'+pad(n.getMinutes()));
+  return true;
+}
+function airGet(url,ok,fail){
+  var xhr=new XMLHttpRequest();
+  try{ xhr.open('GET',url,true); }catch(e){ fail(0); return; }
   xhr.onreadystatechange=function(){
     if(xhr.readyState!==4)return;
     if(xhr.status===200){
-      try{
-        var d=JSON.parse(xhr.responseText);
-        if(!d||!d.hourly||!Array.isArray(d.hourly.pm10)||!Array.isArray(d.hourly.pm2_5)){
-          document.getElementById('air-update').textContent='데이터없음'; return;
-        }
-        var p10=d.hourly.pm10, p25=d.hourly.pm2_5;
-        var idx=Math.min(new Date().getHours(), p10.length-1);
-        if(idx<0){document.getElementById('air-update').textContent='데이터없음'; return;}
-        while(idx>0&&(p10[idx]==null||p10[idx]===undefined||p25[idx]==null||p25[idx]===undefined))idx--;
-        var v10=typeof p10[idx]==='number'?p10[idx]:0;
-        var v25=typeof p25[idx]==='number'?p25[idx]:0;
-        renderAir(v10,v25);
-        var t=new Date();
-        document.getElementById('air-update').textContent='대기 '+pad(t.getHours())+':'+pad(t.getMinutes());
-      }catch(e){document.getElementById('air-update').textContent='오류';}
-    }else{document.getElementById('air-update').textContent='오류 '+xhr.status;}
+      var d=null; try{ d=JSON.parse(xhr.responseText); }catch(e){}
+      ok(d);
+    }else{ fail(xhr.status); }
   };
   xhr.send();
+}
+/* 1) Open-Meteo에 직접 접속  2) 안 되면(구형 iOS 인증서 문제 등) 저장소의 air.json(1시간마다 자동 갱신) 사용 */
+function fetchAir(){
+  var url='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+cfg.lat+'&longitude='+cfg.lon+'&hourly=pm10,pm2_5&timezone=Asia%2FSeoul&forecast_days=2';
+  var backup=function(st){
+    airGet('air.json?t='+Math.floor(new Date().getTime()/600000),function(d){
+      if(!airApply(d,'대기(중계)')) airSet('데이터없음');
+    },function(st2){ airSet('오류 '+st+'/'+st2); });
+  };
+  airGet(url,function(d){ if(!airApply(d,'대기')) backup('데이터'); },backup);
 }
 fetchAir();
 setInterval(fetchAir,30*60*1000);
