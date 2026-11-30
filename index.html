@@ -841,17 +841,17 @@ function renderAir(v10,v25){
   renderGuide(Math.max(i10,i25));
 }
 function fetchAir(){
-  var url='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+cfg.lat+'&longitude='+cfg.lon+'&hourly=pm10,pm2p5&timezone=Asia%2FSeoul&forecast_days=1';
+  var url='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+cfg.lat+'&longitude='+cfg.lon+'&hourly=pm10,pm2_5&timezone=Asia%2FSeoul&forecast_days=1';
   var xhr=new XMLHttpRequest(); xhr.open('GET',url,true);
   xhr.onreadystatechange=function(){
     if(xhr.readyState!==4)return;
     if(xhr.status===200){
       try{
         var d=JSON.parse(xhr.responseText);
-        if(!d||!d.hourly||!Array.isArray(d.hourly.pm10)||!Array.isArray(d.hourly.pm2p5)){
+        if(!d||!d.hourly||!Array.isArray(d.hourly.pm10)||!Array.isArray(d.hourly.pm2_5)){
           document.getElementById('air-update').textContent='데이터없음'; return;
         }
-        var p10=d.hourly.pm10, p25=d.hourly.pm2p5;
+        var p10=d.hourly.pm10, p25=d.hourly.pm2_5;
         var idx=Math.min(new Date().getHours(), p10.length-1);
         if(idx<0){document.getElementById('air-update').textContent='데이터없음'; return;}
         while(idx>0&&(p10[idx]==null||p10[idx]===undefined||p25[idx]==null||p25[idx]===undefined))idx--;
