@@ -10,9 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Open-Meteo 미세먼지 받기 (인천 기본 위치)
+      - name: Open-Meteo 미세먼지 받기 (인천 남동구 만수3동 부근)
         run: |
-          curl -fsS "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.4563&longitude=126.7052&hourly=pm10,pm2_5&timezone=Asia%2FSeoul&past_days=1&forecast_days=2" -o air.new.json
+          curl -fsS "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=37.4551&longitude=126.7321&hourly=pm10,pm2_5&timezone=Asia%2FSeoul&past_days=1&forecast_days=2" -o air.new.json
           python3 -c "import json;d=json.load(open('air.new.json'));assert len(d['hourly']['pm10'])>0"
           mv air.new.json air.json
       - name: 바뀌었으면 저장
