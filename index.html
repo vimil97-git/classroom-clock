@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="시계">
+<title>시계</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { width:100%; height:100%; background:#000; overflow:hidden;
+  -webkit-user-select:none; user-select:none; }
+
+#drift { width:100%; height:100%;
+  -webkit-transition:-webkit-transform 2.5s ease-in-out;
+  transition:transform 2.5s ease-in-out; }
+
+#app { width:100%; height:100%;
+  display:-webkit-flex; display:flex;
+  -webkit-flex-direction:column; flex-direction:column;
+  align-items:center; justify-content:space-around;
+  padding:3vh 5vw;
+  font-family:-apple-system,'Helvetica Neue',Arial,sans-serif; }
+
+/* ── 날짜 ── */
+#date-row { width:100%; display:-webkit-flex; display:flex;
+  align-items:center; justify-content:center; flex:1.1; overflow:hidden; }
+#date-wrap { white-space:nowrap; line-height:1;
+  display:-webkit-inline-flex; display:inline-flex;
+  -webkit-align-items:baseline; align-items:baseline;
+  font-size:9vw; } /* CSS 기본값: JS 실패해도 충분히 큰 크기 보장 */
+/* 연도만 0.65em으로 작게 */
+#d-year { color:#484440; font-weight:200; font-size:0.65em;
+  letter-spacing:0.03em; margin-right:0.2em; }
+#d-md  { color:#b0aca4; font-weight:200; letter-spacing:0.04em; }
+#d-dow { color:#e8e4dc; font-weight:700; margin-left:0.35em; letter-spacing:0.01em; }
+
+/* ── 시계 ── */
+#time-row { width:100%; display:-webkit-flex; display:flex;
+  align-items:center; justify-content:center; flex:2.2; }
+#time-wrap { display:-webkit-flex; display:flex;
+  -webkit-align-items:flex-end; align-items:flex-end; line-height:1; }
+#ampm { color:#585048; font-weight:200; font-size:7vw; padding-bottom:1.4vw; margin-right:1.2vw; line-height:1; }
+#hhmm { color:#f0ece4; font-weight:100; font-size:22vw; letter-spacing:-0.025em; line-height:1; }
+#secs { color:#403830; font-weight:200; font-size:7vw; padding-bottom:1.4vw; margin-left:0.5vw; line-height:1;
+  -webkit-transition:opacity 0.3s; transition:opacity 0.3s; }
+
+/* ── 다음 알람 ── */
+#next-alarm-row { width:100%; text-align:center; flex:0 0 auto; margin:-0.5vh 0 0.5vh; }
+#next-alarm-text { color:#383228; font-size:1.8vw; font-weight:300; letter-spacing:0.05em; }
+#next-alarm-text.soon { color:#c07818; }
+
+/* ── 미세먼지 + 가이드 ── */
+#air-row { width:100%; display:-webkit-flex; display:flex;
+  -webkit-align-items:stretch; align-items:stretch; flex:1.3; gap:3vw; }
+#pm-panel { display:-webkit-flex; display:flex;
+  -webkit-flex-direction:column; flex-direction:column; justify-content:center; gap:1.2vh; flex:1; }
+.pm-item { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; gap:1.5vw; }
+.pm-dot { width:2.8vw; height:2.8vw; min-width:16px; min-height:16px; border-radius:50%;
+  -webkit-flex-shrink:0; flex-shrink:0; -webkit-transition:background 0.6s; transition:background 0.6s; }
+.pm-info { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
+.pm-name  { color:#404038; font-size:1.7vw; font-weight:300; line-height:1; }
+.pm-grade { font-size:2.6vw; font-weight:400; line-height:1.2; -webkit-transition:color 0.6s; transition:color 0.6s; }
+.pm-val   { color:#282420; font-size:1.5vw; font-weight:300; line-height:1; }
+#divider  { width:0.5px; background:#1a1a1a; -webkit-align-self:stretch; align-self:stretch; margin:0.5vh 0; }
+#guide-panel { display:-webkit-flex; display:flex;
+  -webkit-align-items:center; align-items:center; justify-content:space-around; flex:2; gap:1vw; }
+.guide-item { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+  -webkit-align-items:center; align-items:center; gap:0.6vh; flex:1; }
+.guide-icon { width:6.5vw; height:6.5vw; display:-webkit-flex; display:flex;
+  -webkit-align-items:center; align-items:center; justify-content:center; }
+.guide-icon svg { width:100%; height:100%; }
+.guide-label { color:#444; font-size:1.5vw; font-weight:300; text-align:center; }
+.guide-text  { font-size:1.8vw; font-weight:400; text-align:center;
+  -webkit-transition:color 0.6s; transition:color 0.6s; }
+
+/* ── 하단 바 ── */
+#bottom-bar { position:fixed; bottom:1.5vh; left:0; right:0; padding:0 2vw;
+  display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+  justify-content:space-between; }
+#air-update { color:#1e1c18; font-size:1.4vw; font-weight:300; }
+#sheet-status { color:#2a2820; font-size:1.4vw; font-weight:300; text-align:center; flex:1; }
+#activate-btn { background:transparent; border:0.5px solid #2a2820; border-radius:14px;
+  color:#3a3228; font-size:1.4vw; padding:0.4vh 1.5vw; cursor:pointer;
+  -webkit-transition:all 0.2s; transition:all 0.2s; }
+#activate-btn.ready { color:#1a6030; border-color:#1a6030; }
+
+/* ── 설정 버튼 ── */
+#settings-btn { position:fixed; top:1.5vh; right:2vw; width:4.5vw; height:4.5vw;
+  display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+  justify-content:center; opacity:0.15; cursor:pointer; }
+#settings-btn svg { width:3vw; height:3vw; fill:#fff; }
+#settings-btn:active { opacity:0.5; }
+
+/* ── 설정 오버레이 ── */
+#overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9);
+  -webkit-flex-direction:column; flex-direction:column;
+  -webkit-align-items:center; align-items:center; justify-content:center; z-index:100; overflow-y:auto; }
+#overlay.open { display:-webkit-flex; display:flex; }
+#panel { background:#171718; border-radius:16px; width:82vw; max-height:90vh;
+  padding:3vw 4vw; border:0.5px solid #282828; overflow-y:auto; }
+#panel h2 { color:#484440; font-size:1.6vw; font-weight:400;
+  letter-spacing:0.12em; text-transform:uppercase; margin-bottom:2vw; }
+.s-title { color:#383430; font-size:1.4vw; font-weight:400; letter-spacing:0.1em;
+  text-transform:uppercase; margin:2.5vw 0 1.2vw; padding-top:2vw; border-top:0.5px solid #1e1e1e; }
+.prow { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+  justify-content:space-between; padding:1.3vw 0; border-bottom:0.5px solid #1e1e1e; }
+.prow:last-child { border-bottom:none; }
+.plabel { color:#aaa; font-size:1.9vw; font-weight:300; }
+.plabel small { display:block; color:#404038; font-size:1.4vw; margin-top:0.3vw; }
+.tog { background:#1e1e1e; border:0.5px solid #333; border-radius:20px;
+  color:#666; font-size:1.6vw; padding:0.5vw 2vw; cursor:pointer;
+  -webkit-transition:all 0.2s; transition:all 0.2s; }
+.tog.on { background:#1a6aff; color:#fff; border-color:#1a6aff; }
+.row-input { display:-webkit-flex; display:flex; gap:1.2vw; margin-top:1vw; width:100%; }
+.row-input input { -webkit-flex:1; flex:1; background:#0e0e0e; border:0.5px solid #2a2a2a;
+  border-radius:8px; color:#bbb; font-size:1.7vw; padding:0.6vw 1.2vw; outline:none; }
+.row-input input::placeholder { color:#303030; }
+.btn-blue { background:#1a3a6e; border:0.5px solid #1a6aff; border-radius:8px;
+  color:#5aaeff; font-size:1.6vw; padding:0.6vw 2vw; cursor:pointer; white-space:nowrap; }
+.btn-gray { background:#1e1e1e; border:0.5px solid #333; border-radius:8px;
+  color:#666; font-size:1.6vw; padding:0.6vw 1.8vw; cursor:pointer; }
+.btn-amber { background:#2a1e08; border:0.5px solid #604820; border-radius:8px;
+  color:#b07820; font-size:1.6vw; padding:0.6vw 1.8vw; cursor:pointer; }
+
+/* ── Google Sheets 상태 박스 ── */
+#sheets-box { background:#0e0e10; border:0.5px solid #1a2a40; border-radius:10px;
+  padding:2vw; margin:1.5vw 0; }
+#sheets-preview { margin-top:1.5vw; overflow-x:auto; }
+.preview-table { width:100%; border-collapse:collapse; font-size:1.5vw; }
+.preview-table th { color:#383430; font-weight:400; padding:0.5vw; text-align:center;
+  border-bottom:0.5px solid #1e1e1e; }
+.preview-table td { padding:0.4vw; text-align:center; color:#484440; }
+.preview-table td.sci { color:#5aaeff; font-weight:500; }
+.preview-table td.mor { color:#5ad07a; font-weight:500; }
+
+/* ── 교시 시간 (수동 fallback) ── */
+.period-grid { display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap;
+  gap:1vw; margin:1vw 0; }
+.period-item { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+  gap:0.8vw; flex:1; min-width:28%; }
+.period-item label { color:#555; font-size:1.7vw; white-space:nowrap; }
+.period-item input[type=time] { background:#0e0e0e; border:0.5px solid #2a2a2a;
+  border-radius:8px; color:#bbb; font-size:1.7vw; padding:0.4vw 0.8vw; outline:none; width:100%; }
+
+/* ── 수동 시간표 ── */
+.tt-table { width:100%; border-collapse:collapse; margin:1vw 0; }
+.tt-table th { color:#383430; font-size:1.4vw; font-weight:400; padding:0.7vw 0;
+  text-align:center; border-bottom:0.5px solid #1e1e1e; }
+.tt-table td { padding:0.4vw; text-align:center; }
+.tt-cell { border-radius:7px; padding:0.5vw 0; cursor:pointer; font-size:1.5vw;
+  font-weight:400; border:0.5px solid #222; background:#0e0e0e; color:#333;
+  width:100%; -webkit-transition:all 0.15s; transition:all 0.15s; }
+.tt-cell.sci { background:#0d3060; color:#5aaeff; border-color:#1a5aef; }
+.tt-cell.mor { background:#0c3e18; color:#5ad07a; border-color:#28804a; }
+
+/* ── 알람 오버레이 ── */
+#alarm-overlay { display:none; position:fixed; inset:0; z-index:200;
+  background:rgba(0,0,0,0.96); -webkit-flex-direction:column; flex-direction:column;
+  -webkit-align-items:center; align-items:center; justify-content:center; }
+#alarm-overlay.show { display:-webkit-flex; display:flex; }
+#alarm-period-lbl  { color:#484440; font-size:4vw; font-weight:200; margin-bottom:1vh; text-align:center; }
+#alarm-subject-lbl { font-size:18vw; font-weight:100; line-height:1; margin-bottom:1.5vh; text-align:center; }
+#alarm-sub-lbl     { color:#404038; font-size:2.8vw; font-weight:200; margin-bottom:5vh; text-align:center; }
+#alarm-dismiss { background:transparent; border:0.5px solid #383430; border-radius:20px;
+  color:#686460; font-size:2.5vw; padding:1.5vw 6vw; cursor:pointer; }
+
+#close-btn { margin-top:2.5vw; width:100%; padding:1.3vw; background:#1a1a1a;
+  border:0.5px solid #282828; border-radius:10px; color:#666; font-size:1.9vw; cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="drift">
+<div id="app">
+  <div id="date-row">
+    <div id="date-wrap">
+      <span id="d-year">2026.</span>
+      <span id="d-md">4. 13.</span>
+      <span id="d-dow"> 월</span>
+    </div>
+  </div>
+  <div id="time-row">
+    <div id="time-wrap">
+      <span id="ampm">오후</span>
+      <span id="hhmm">03:27</span>
+      <span id="secs">.45</span>
+    </div>
+  </div>
+  <div id="next-alarm-row"><span id="next-alarm-text">알람 설정 없음</span></div>
+  <div id="air-row">
+    <div id="pm-panel">
+      <div class="pm-item">
+        <div class="pm-dot" id="pm10-dot" style="background:#282420;"></div>
+        <div class="pm-info">
+          <span class="pm-name">미세먼지 PM10</span>
+          <span class="pm-grade" id="pm10-grade" style="color:#282420;">--</span>
+          <span class="pm-val"   id="pm10-val">-- μg/m³</span>
+        </div>
+      </div>
+      <div class="pm-item">
+        <div class="pm-dot" id="pm25-dot" style="background:#282420;"></div>
+        <div class="pm-info">
+          <span class="pm-name">초미세먼지 PM2.5</span>
+          <span class="pm-grade" id="pm25-grade" style="color:#282420;">--</span>
+          <span class="pm-val"   id="pm25-val">-- μg/m³</span>
+        </div>
+      </div>
+    </div>
+    <div id="divider"></div>
+    <div id="guide-panel">
+      <div class="guide-item">
+        <div class="guide-icon" id="icon-outdoor">
+          <svg viewBox="0 0 40 40" fill="none">
+            <circle cx="20" cy="7" r="4" id="go-h" fill="#282420"/>
+            <path d="M13 18 Q20 13 27 18 L25 29 H15 Z" id="go-b" fill="#282420"/>
+            <line x1="16" y1="29" x2="13" y2="38" stroke="#282420" stroke-width="2.5" stroke-linecap="round" id="go-l1"/>
+            <line x1="24" y1="29" x2="27" y2="38" stroke="#282420" stroke-width="2.5" stroke-linecap="round" id="go-l2"/>
+            <line x1="13" y1="20" x2="7"  y2="27" stroke="#282420" stroke-width="2.5" stroke-linecap="round" id="go-a1"/>
+            <line x1="27" y1="20" x2="33" y2="27" stroke="#282420" stroke-width="2.5" stroke-linecap="round" id="go-a2"/>
+          </svg>
+        </div>
+        <div class="guide-label">야외활동</div>
+        <div class="guide-text" id="txt-outdoor" style="color:#282420;">--</div>
+      </div>
+      <div class="guide-item">
+        <div class="guide-icon" id="icon-mask">
+          <svg viewBox="0 0 40 40" fill="none">
+            <rect x="5" y="13" width="30" height="17" rx="6" id="gm-b" fill="#282420"/>
+            <line x1="5" y1="19" x2="35" y2="19" stroke="#080808" stroke-width="1.5"/>
+            <line x1="5" y1="25" x2="35" y2="25" stroke="#080808" stroke-width="1.5"/>
+            <path d="M5 15 Q1 22 5 29" stroke="#282420" stroke-width="2" fill="none" stroke-linecap="round" id="gm-s1"/>
+            <path d="M35 15 Q39 22 35 29" stroke="#282420" stroke-width="2" fill="none" stroke-linecap="round" id="gm-s2"/>
+          </svg>
+        </div>
+        <div class="guide-label">마스크</div>
+        <div class="guide-text" id="txt-mask" style="color:#282420;">--</div>
+      </div>
+      <div class="guide-item">
+        <div class="guide-icon" id="icon-sens">
+          <svg viewBox="0 0 40 40" fill="none">
+            <circle cx="20" cy="9" r="5.5" id="gs-h" fill="#282420"/>
+            <path d="M13 22 Q20 17 27 22 L25 32 H15 Z" id="gs-b" fill="#282420"/>
+            <line x1="16" y1="32" x2="13" y2="38" stroke="#282420" stroke-width="2.5" stroke-linecap="round" id="gs-l1"/>
+            <line x1="24" y1="32" x2="27" y2="38" stroke="#282420" stroke-width="2.5" stroke-linecap="round" id="gs-l2"/>
+          </svg>
+        </div>
+        <div class="guide-label">민감군</div>
+        <div class="guide-text" id="txt-sens" style="color:#282420;">--</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div id="bottom-bar">
+  <div id="air-update">--</div>
+  <div id="sheet-status">시트 미연결</div>
+  <button id="activate-btn" onclick="activateAlarm()">🔔 알람 활성화</button>
+</div>
+
+<div id="settings-btn" onclick="openSettings()">
+  <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54C14.46 2.17 14.26 2 14.02 2h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.83 8.57c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+</div>
+
+<!-- 알람 오버레이 -->
+<div id="alarm-overlay">
+  <div style="text-align:center;">
+    <div id="alarm-period-lbl">3교시</div>
+    <div id="alarm-subject-lbl" style="color:#5aaeff;">과학</div>
+    <div id="alarm-sub-lbl">5분 후 수업 시작</div>
+    <button id="alarm-dismiss" onclick="dismissAlarm()">확인</button>
+  </div>
+</div>
+
+<!-- 설정 오버레이 -->
+<div id="overlay">
+<div id="panel">
+  <h2>설정</h2>
+
+  <!-- 기본 -->
+  <div class="prow">
+    <div class="plabel">초 표시<small>.초 보이기 / 숨기기</small></div>
+    <button class="tog on" id="sec-tog" onclick="toggleSec()">켜짐</button>
+  </div>
+  <div class="prow">
+    <div class="plabel">AM/PM 표기<small>오전/오후 또는 AM/PM</small></div>
+    <button class="tog on" id="ampm-tog" onclick="toggleAmpm()">한국어</button>
+  </div>
+  <div class="prow" style="display:block; padding:1.3vw 0;">
+    <div class="plabel">내 위치<small>미세먼지 — Open-Meteo (키 불필요)</small></div>
+    <div class="row-input">
+      <input type="number" id="lat-in" placeholder="위도 37.46" step="0.01">
+      <input type="number" id="lon-in" placeholder="경도 126.71" step="0.01">
+      <button class="btn-blue" onclick="saveLocation()">저장</button>
+    </div>
+  </div>
+
+  <!-- Google Sheets 연동 -->
+  <div class="s-title">Google Sheets 시간표 연동</div>
+  <div id="sheets-box">
+    <div style="color:#4a4840; font-size:1.6vw; line-height:1.8; margin-bottom:1.2vw;">
+      Google Sheets에서 <span style="color:#6080b0;">파일 → 공유 → 웹에 게시</span>로 CSV URL을 발급하세요.<br>
+      형식: 1행=<span style="color:#5aaeff;">교시,09:00,09:50,10:50,11:40,13:30,14:20</span><br>
+      2~6행: <span style="color:#888;">월,국어,수학,과학,도덕,체육,미술</span>
+    </div>
+    <div class="row-input">
+      <input type="text" id="sheets-url" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv">
+      <button class="btn-blue" onclick="fetchSheets()">불러오기</button>
+    </div>
+    <div id="sheets-msg" style="color:#383430; font-size:1.5vw; margin-top:0.8vw;"></div>
+    <div id="sheets-preview"></div>
+  </div>
+  <div style="display:-webkit-flex; display:flex; gap:1vw; margin-top:1vw; -webkit-align-items:center; align-items:center;">
+    <button class="btn-gray" onclick="clearSheets()">시트 연결 해제</button>
+    <button class="btn-amber" onclick="testAlarm()">▶ 테스트 알람</button>
+    <div style="color:#303028; font-size:1.4vw; -webkit-flex:1; flex:1; text-align:right;" id="last-fetch-lbl"></div>
+  </div>
+
+  <!-- 수동 교시 시간 (시트 없을 때 사용) -->
+  <div class="s-title">수동 교시 시간 (시트 미연결 시)</div>
+  <div class="period-grid" id="period-grid"></div>
+
+  <!-- 수동 시간표 -->
+  <div style="color:#484038; font-size:1.5vw; margin:1.5vw 0 0.8vw;">
+    수동 시간표 <span style="color:#2a2820; font-size:1.2vw;">(탭: 없음→과학→도덕)</span>
+  </div>
+  <table class="tt-table"><thead><tr>
+    <th></th><th>1교시</th><th>2교시</th><th>3교시</th><th>4교시</th><th>5교시</th><th>6교시</th>
+  </tr></thead><tbody id="tt-body"></tbody></table>
+  <div style="margin-top:1.5vw; display:-webkit-flex; display:flex; gap:1vw;">
+    <button class="btn-blue" style="-webkit-flex:1;flex:1;" onclick="saveManual()">수동 시간표 저장</button>
+  </div>
+
+  <div style="margin-top:1.5vw; padding-top:1.5vw; border-top:0.5px solid #1a1a1a; display:-webkit-flex; display:flex; gap:1vw; -webkit-align-items:center; align-items:center;">
+    <div style="color:#2a2820; font-size:1.4vw; -webkit-flex:1; flex:1;">에러가 반복되면 저장 데이터를 초기화하세요.</div>
+    <button onclick="resetStorage()" style="background:#2a1010; border:0.5px solid #5a2020; border-radius:8px; color:#a04040; font-size:1.5vw; padding:0.6vw 1.8vw; cursor:pointer;">데이터 초기화</button>
+  </div>
+  <button id="close-btn" onclick="closeSettings()">닫기</button>
+</div>
+</div>
+
+<script>
+/* ═══════════════════════════════
+   설정
+═══════════════════════════════ */
+var DEF_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20'];
+var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
+  '3':['','','','','',''],'4':['','','','','',''],'5':['','','','','','']};
+
+var SUBJ_CYCLE = ['','과학','도덕'];
+var SUBJ_CLS   = {'':'','과학':'sci','도덕':'mor'};
+var DAY_KEYS   = ['1','2','3','4','5'];
+var DAY_LBL    = ['월','화','수','목','금'];
+
+var cfg = {
+  showSec:true, useKorean:true, lat:37.4563, lon:126.7052,
+  periods: DEF_PERIODS.slice(),
+  schedule: JSON.parse(JSON.stringify(DEF_SCHEDULE)),
+  sheetsUrl: '', sheetsLastFetch: ''
+};
+
+(function() {
+  try {
+    var s = localStorage.getItem('clk_cfg4');
+    if (s) { var p = JSON.parse(s); for (var k in p) cfg[k] = p[k]; }
+  } catch(e) { console.warn('cfg load error, using defaults:', e); }
+  /* 타입 검증: 배열이 아니거나 길이 부족하면 기본값으로 복원 */
+  if (!Array.isArray(cfg.periods) || cfg.periods.length < 6)
+    cfg.periods = DEF_PERIODS.slice();
+  if (!cfg.schedule || typeof cfg.schedule !== 'object')
+    cfg.schedule = JSON.parse(JSON.stringify(DEF_SCHEDULE));
+  /* 각 요일 키 검증 */
+  var dayKeys = ['1','2','3','4','5'];
+  for (var di = 0; di < dayKeys.length; di++) {
+    var dk = dayKeys[di];
+    if (!Array.isArray(cfg.schedule[dk]) || cfg.schedule[dk].length < 6)
+      cfg.schedule[dk] = ['','','','','',''];
+  }
+  document.getElementById('lat-in').value = cfg.lat;
+  document.getElementById('lon-in').value = cfg.lon;
+  if (cfg.sheetsUrl) document.getElementById('sheets-url').value = cfg.sheetsUrl;
+  applySecState(); applyAmpmState();
+  buildPeriodGrid(); buildTimetableGrid();
+  if (cfg.sheetsUrl) {
+    document.getElementById('sheets-msg').textContent = '저장된 URL 로딩 중...';
+    document.getElementById('sheets-msg').style.color = '#5080a0';
+    fetchSheets();
+  }
+  updateNextAlarm();
+})();
+
+function saveCfg() { try { localStorage.setItem('clk_cfg4', JSON.stringify(cfg)); } catch(e) {} }
+
+/* ═══════════════════════════════
+   시계
+═══════════════════════════════ */
+var DAYS = ['일','월','화','수','목','금','토'];
+function pad(n) { return n < 10 ? '0'+n : ''+n; }
+
+function tick() {
+  var now = new Date();
+  document.getElementById('d-year').textContent = now.getFullYear() + '.';
+  document.getElementById('d-md').textContent   = ' ' + (now.getMonth()+1) + '. ' + now.getDate() + '.';
+  document.getElementById('d-dow').textContent  = ' ' + DAYS[now.getDay()];
+  fitDateSafe();
+  var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+  var pm = h >= 12;
+  document.getElementById('ampm').textContent = cfg.useKorean ? (pm?'오후':'오전') : (pm?'PM':'AM');
+  document.getElementById('hhmm').textContent = pad(h%12||12) + ':' + pad(m);
+  document.getElementById('secs').textContent = '.' + pad(s);
+}
+/* fitDate: CSS vw 기본값을 두고, 렌더링 후 미세 보정
+   getBoundingClientRect로 실측 너비 사용 */
+function fitDate() {
+  var wrap   = document.getElementById('date-wrap');
+  var W      = window.innerWidth || document.documentElement.clientWidth || screen.width;
+  var target = W * 0.88;
+  /* 현재 렌더링된 크기 실측 */
+  var rect = wrap.getBoundingClientRect();
+  if (!rect || rect.width === 0) return; /* 아직 렌더링 전이면 skip */
+  var sz = parseFloat(wrap.style.fontSize) || Math.round(W * 0.09);
+  wrap.style.fontSize = sz + 'px';
+  /* 너비 키우기 */
+  for (var i=0; i<60; i++) {
+    if (wrap.getBoundingClientRect().width >= target) break;
+    sz += 2; wrap.style.fontSize = sz + 'px';
+  }
+  /* 너비 줄이기 */
+  for (var j=0; j<60; j++) {
+    if (wrap.getBoundingClientRect().width <= target) break;
+    sz -= 1; wrap.style.fontSize = sz + 'px';
+  }
+}
+/* 페이지 로드 후 지연 실행 (레이아웃 완성 대기) */
+function fitDateSafe() {
+  if (typeof requestAnimationFrame !== 'undefined') {
+    requestAnimationFrame(function(){ requestAnimationFrame(fitDate); });
+  } else {
+    setTimeout(fitDate, 100);
+  }
+}
+function applySecState() {
+  document.getElementById('secs').style.opacity = cfg.showSec ? '1' : '0';
+  var b = document.getElementById('sec-tog');
+  b.textContent = cfg.showSec ? '켜짐' : '꺼짐'; b.className = cfg.showSec ? 'tog on' : 'tog';
+}
+function applyAmpmState() {
+  var b = document.getElementById('ampm-tog');
+  b.textContent = cfg.useKorean ? '한국어' : 'EN'; b.className = 'tog on';
+}
+function toggleSec()  { cfg.showSec = !cfg.showSec; applySecState(); saveCfg(); }
+function toggleAmpm() { cfg.useKorean = !cfg.useKorean; applyAmpmState(); saveCfg(); tick(); }
+tick();
+setInterval(tick, 1000);
+/* 로드 완료 후 날짜 크기 한번 더 맞춤 */
+setTimeout(fitDate, 300);
+window.addEventListener('resize', function() { tick(); fitDate(); });
+
+/* ═══════════════════════════════
+   Google Sheets CSV 파싱
+═══════════════════════════════ */
+/*
+  기대 형식 (첫 번째 시트, CSV):
+  1행: 교시,09:00,09:50,10:50,11:40,13:30,14:20
+  2~6행: 월,국어,수학,과학,도덕,체육,미술
+         화,...
+
+  - 첫 번째 행에서 교시 시작 시간 추출
+  - 나머지 행에서 요일+과목 추출
+  - '과학' '도덕' 포함 셀을 알람 대상으로 등록
+  - 대소문자·앞뒤공백 무시
+*/
+var DAY_MAP = {'월':'1','화':'2','수':'3','목':'4','금':'5',
+  '월요일':'1','화요일':'2','수요일':'3','목요일':'4','금요일':'5'};
+var ALARM_SUBJ = ['과학','도덕'];
+
+function parseSheetsCsv(raw) {
+  /* 줄 분리 (CRLF/LF 혼합 대응) */
+  var lines = raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+  var rows = [];
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i].trim();
+    if (l) rows.push(splitCsvRow(l));
+  }
+  if (rows.length < 2) return null;
+
+  /* 1행: 헤더. times[0]=무시, times[1..6]=교시 시작시간 */
+  var header = rows[0];
+  var times = [];
+  for (var c = 1; c < header.length && c <= 6; c++) {
+    if (header[c] === undefined || header[c] === null) { times.push(DEF_PERIODS[c-1]||''); continue; }
+    var t = header[c].trim();
+    /* HH:MM 형식 확인 */
+    times.push(/^\d{1,2}:\d{2}$/.test(t) ? t : (DEF_PERIODS[c-1] || ''));
+  }
+  while (times.length < 6) times.push(DEF_PERIODS[times.length]);
+
+  /* 2행~ : 요일 행 */
+  var schedule = JSON.parse(JSON.stringify(DEF_SCHEDULE));
+  var previewRows = []; /* 설정 패널 미리보기용 */
+
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    var dayRaw = (row[0] || '').trim().replace(/\s/g,'');
+    var dk = DAY_MAP[dayRaw];
+    if (!dk) continue;
+    var subjs = [];
+    for (var c = 1; c < row.length && c <= 6; c++) {
+      if (row[c] === undefined || row[c] === null) continue;
+      var cell = row[c].trim();
+      subjs.push(cell);
+      /* 알람 대상 과목 포함 여부 */
+      var found = '';
+      for (var s = 0; s < ALARM_SUBJ.length; s++) {
+        if (cell.indexOf(ALARM_SUBJ[s]) !== -1) { found = ALARM_SUBJ[s]; break; }
+      }
+      schedule[dk][c-1] = found;
+    }
+    previewRows.push({ day: dayRaw, subjs: subjs });
+  }
+
+  return { times: times, schedule: schedule, preview: previewRows };
+}
+
+function splitCsvRow(line) {
+  /* 간단한 CSV 파서 (큰따옴표 처리 포함) */
+  var cols = []; var cur = ''; var inQ = false;
+  for (var i = 0; i < line.length; i++) {
+    var ch = line[i];
+    if (ch === '"') { inQ = !inQ; }
+    else if (ch === ',' && !inQ) { cols.push(cur); cur = ''; }
+    else { cur += ch; }
+  }
+  cols.push(cur);
+  return cols;
+}
+
+function fetchSheets() {
+  var url = document.getElementById('sheets-url').value.trim();
+  if (!url) { setSheetMsg('URL을 입력하세요.', '#804020'); return; }
+
+  /* Google Sheets 공개 URL에서 CSV 직접 다운로드 */
+  /* "웹에 게시" URL이 아닌 일반 링크일 경우 변환 시도 */
+  url = normalizeSheetUrl(url);
+  document.getElementById('sheets-url').value = url;
+
+  setSheetMsg('불러오는 중...', '#4060a0');
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', url, true);
+  xhr.onreadystatechange = function() {
+    if (xhr.readyState !== 4) return;
+    if (xhr.status === 200) {
+      var result = parseSheetsCsv(xhr.responseText);
+      if (!result) {
+        setSheetMsg('형식 오류: 1행에 교시 시간, 2~6행에 요일+과목이 있는지 확인하세요.', '#804020');
+        return;
+      }
+      /* 적용 */
+      cfg.periods  = result.times;
+      cfg.schedule = result.schedule;
+      cfg.sheetsUrl = url;
+      cfg.sheetsLastFetch = new Date().toLocaleString('ko-KR');
+      saveCfg();
+      /* UI 업데이트 */
+      buildPeriodGrid();
+      buildTimetableGrid();
+      renderSheetPreview(result);
+      setSheetMsg('✓ 불러오기 성공', '#2a8040');
+      document.getElementById('sheet-status').textContent = '시트 연결됨 · ' + new Date().getHours() + ':' + pad(new Date().getMinutes()) + ' 갱신';
+      document.getElementById('last-fetch-lbl').textContent = cfg.sheetsLastFetch;
+      updateNextAlarm();
+    } else {
+      setSheetMsg('불러오기 실패 (HTTP ' + xhr.status + '). "웹에 게시" URL인지 확인하세요.', '#804020');
+    }
+  };
+  xhr.send();
+}
+
+function normalizeSheetUrl(url) {
+  /* 일반 공유 링크 → export CSV 링크 변환 */
+  var m = url.match(/\/spreadsheets\/d\/([^\/]+)/);
+  if (!m) return url;
+  var id = m[1];
+  /* 이미 pub?output=csv 형태면 그대로 */
+  if (url.indexOf('pub?') !== -1 || url.indexOf('/pub') !== -1) return url;
+  /* /export?format=csv 형태로 변환 */
+  return 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=csv';
+}
+
+function setSheetMsg(msg, color) {
+  var el = document.getElementById('sheets-msg');
+  el.textContent = msg; el.style.color = color || '#888';
+}
+
+function renderSheetPreview(result) {
+  var box = document.getElementById('sheets-preview');
+  var DAY_LABELS = ['월','화','수','목','금'];
+  var html = '<table class="preview-table"><thead><tr><th></th>';
+  for (var c = 0; c < result.times.length; c++) html += '<th>' + (c+1) + '교시<br><span style="color:#282420;font-size:1.2vw;">' + result.times[c] + '</span></th>';
+  html += '</tr></thead><tbody>';
+  for (var r = 0; r < result.preview.length; r++) {
+    var pr = result.preview[r];
+    if (!pr || !pr.subjs) continue;
+    html += '<tr><th>' + pr.day + '</th>';
+    for (var c = 0; c < pr.subjs.length; c++) {
+      var subj = pr.subjs[c] || '';
+      var cls = subj.indexOf('과학') !== -1 ? ' class="sci"' : subj.indexOf('도덕') !== -1 ? ' class="mor"' : '';
+      html += '<td' + cls + '>' + (subj || '') + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  box.innerHTML = html;
+}
+
+function clearSheets() {
+  cfg.sheetsUrl = ''; cfg.sheetsLastFetch = '';
+  document.getElementById('sheets-url').value = '';
+  document.getElementById('sheets-preview').innerHTML = '';
+  document.getElementById('sheet-status').textContent = '시트 미연결';
+  setSheetMsg('', '');
+  saveCfg();
+}
+
+/* 30분마다 시트 자동 갱신 */
+setInterval(function() {
+  if (cfg.sheetsUrl) fetchSheets();
+}, 30 * 60 * 1000);
+
+/* ═══════════════════════════════
+   수동 교시 그리드 + 시간표
+═══════════════════════════════ */
+function buildPeriodGrid() {
+  var grid = document.getElementById('period-grid'); grid.innerHTML = '';
+  for (var i = 0; i < 6; i++) {
+    (function(idx) {
+      var item = document.createElement('div'); item.className = 'period-item';
+      var lbl = document.createElement('label'); lbl.textContent = (idx+1) + '교시';
+      var inp = document.createElement('input'); inp.type = 'time';
+      inp.id = 'p-time-' + idx; inp.value = cfg.periods[idx] || DEF_PERIODS[idx];
+      item.appendChild(lbl); item.appendChild(inp); grid.appendChild(item);
+    })(i);
+  }
+}
+
+var SUBJ_CYCLE = ['','과학','도덕'];
+var SUBJ_CLS   = {'':'','과학':'sci','도덕':'mor'};
+var DAY_KEYS   = ['1','2','3','4','5'];
+var DAY_LBL    = ['월','화','수','목','금'];
+
+function buildTimetableGrid() {
+  var tbody = document.getElementById('tt-body'); tbody.innerHTML = '';
+  for (var d = 0; d < 5; d++) {
+    (function(di) {
+      var dk = DAY_KEYS[di];
+      var tr = document.createElement('tr');
+      var th = document.createElement('th');
+      th.textContent = DAY_LBL[di];
+      th.style.cssText = 'color:#484038;font-size:1.5vw;text-align:center;padding:0.4vw;';
+      tr.appendChild(th);
+      for (var p = 0; p < 6; p++) {
+        (function(pi) {
+          var td = document.createElement('td');
+          var btn = document.createElement('button'); btn.className = 'tt-cell';
+          var cur = (cfg.schedule[dk] || [])[pi] || '';
+          btn.textContent = cur || '없음';
+          if (SUBJ_CLS[cur]) btn.className += ' ' + SUBJ_CLS[cur];
+          btn.onclick = function() {
+            var now2 = btn.textContent === '없음' ? '' : btn.textContent;
+            var ni = (SUBJ_CYCLE.indexOf(now2) + 1) % SUBJ_CYCLE.length;
+            var next = SUBJ_CYCLE[ni];
+            btn.textContent = next || '없음';
+            btn.className = 'tt-cell' + (SUBJ_CLS[next] ? ' '+SUBJ_CLS[next] : '');
+            if (!cfg.schedule[dk]) cfg.schedule[dk] = ['','','','','',''];
+            cfg.schedule[dk][pi] = next;
+          };
+          td.appendChild(btn); tr.appendChild(td);
+        })(p);
+      }
+      tbody.appendChild(tr);
+    })(d);
+  }
+}
+
+function saveManual() {
+  for (var i = 0; i < 6; i++) {
+    var inp = document.getElementById('p-time-' + i);
+    if (inp) cfg.periods[i] = inp.value || cfg.periods[i];
+  }
+  saveCfg(); updateNextAlarm();
+  alert('저장했습니다.');
+}
+
+/* ═══════════════════════════════
+   오디오 + 알람
+═══════════════════════════════ */
+var audioCtx = null, alarmActive = false;
+
+function activateAlarm() {
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var buf = audioCtx.createBuffer(1,1,22050);
+    var src = audioCtx.createBufferSource();
+    src.buffer = buf; src.connect(audioCtx.destination); src.start(0);
+    alarmActive = true;
+    document.getElementById('activate-btn').textContent = '🔔 켜짐';
+    document.getElementById('activate-btn').className = 'ready';
+  } catch(e) { alert('오디오 활성화 실패'); }
+}
+
+function playBeep() {
+  if (!audioCtx) return;
+  var fs=[880,880,1100], ss=[0,0.45,0.9], ds=[0.3,0.3,0.55];
+  for (var i=0;i<3;i++) {
+    (function(f,s,d){
+      var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      o.frequency.value=f; o.type='sine';
+      g.gain.setValueAtTime(0.55, audioCtx.currentTime+s);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+s+d);
+      o.start(audioCtx.currentTime+s); o.stop(audioCtx.currentTime+s+d+0.05);
+    })(fs[i],ss[i],ds[i]);
+  }
+}
+
+function testAlarm() { if (!alarmActive) activateAlarm(); showAlarm('과학',3); }
+
+var firedAlarms = {};
+
+function updateNextAlarm() {
+  var now = new Date(); var dow = now.getDay();
+  var el = document.getElementById('next-alarm-text');
+  if (dow<1||dow>5) { el.textContent='오늘은 수업 없음'; el.className=''; return; }
+  var dk = ''+dow; var schedule = cfg.schedule[dk]||[];
+  var best = null;
+  for (var i=0;i<6;i++) {
+    var subj=schedule[i];
+    if (subj!=='과학'&&subj!=='도덕') continue;
+    if (!Array.isArray(cfg.periods)||cfg.periods[i]===undefined) continue;
+    var t=(cfg.periods[i]||'').split(':');
+    if (t.length<2||!t[0]||!t[1]) continue;
+    var alarmMin = parseInt(t[0])*60+parseInt(t[1])-5;
+    var nowMin   = now.getHours()*60+now.getMinutes();
+    var diff = alarmMin - nowMin;
+    if (diff<0) continue;
+    if (!best||diff<best.diff) best={diff:diff,subject:subj,period:i+1};
+  }
+  if (!best) { el.textContent='오늘 남은 알람 없음'; el.className=''; }
+  else {
+    var h=Math.floor(best.diff/60), m=best.diff%60;
+    var ts = h>0 ? h+'시간 '+m+'분 후' : m+'분 후';
+    el.textContent = best.period+'교시 '+best.subject+' · '+ts;
+    el.className = best.diff<=10 ? 'soon' : '';
+  }
+}
+
+function checkAlarm() {
+  updateNextAlarm();
+  if (!alarmActive) return;
+  var now=new Date(); var dow=now.getDay();
+  if (dow<1||dow>5) return;
+  var dk=''+dow; var schedule=cfg.schedule[dk]||[];
+  var dateStr=now.toDateString();
+  for (var i=0;i<6;i++) {
+    var subj=schedule[i];
+    if (subj!=='과학'&&subj!=='도덕') continue;
+    if (!Array.isArray(cfg.periods)||cfg.periods[i]===undefined) continue;
+    var t=(cfg.periods[i]||'').split(':');
+    if (t.length<2||!t[0]||!t[1]) continue;
+    var cm=parseInt(t[1])-5, ch=parseInt(t[0]);
+    if (cm<0){ch--;cm+=60;}
+    var key=dateStr+'-'+dk+'-'+i;
+    if (firedAlarms[key]) continue;
+    if (now.getHours()===ch&&now.getMinutes()===cm) {
+      firedAlarms[key]=true; showAlarm(subj,i+1);
+    }
+  }
+}
+
+function showAlarm(subj, period) {
+  var col = subj==='과학' ? '#5aaeff' : '#5ad07a';
+  document.getElementById('alarm-period-lbl').textContent  = period+'교시';
+  document.getElementById('alarm-subject-lbl').textContent = subj;
+  document.getElementById('alarm-subject-lbl').style.color = col;
+  document.getElementById('alarm-overlay').className = 'show';
+  playBeep();
+  var cnt=0, rpt=setInterval(function(){
+    cnt++;
+    if (cnt<3&&document.getElementById('alarm-overlay').className==='show') playBeep();
+    else clearInterval(rpt);
+  },10000);
+}
+function dismissAlarm() { document.getElementById('alarm-overlay').className=''; }
+
+checkAlarm();
+setInterval(checkAlarm, 30000);
+
+/* ═══════════════════════════════
+   미세먼지
+═══════════════════════════════ */
+var GC=['#2a9d5c','#c89010','#e05010','#a020c8'];
+var GL=['좋음','보통','나쁨','매우나쁨'];
+function gi10(v){return v<=30?0:v<=80?1:v<=150?2:3;}
+function gi25(v){return v<=15?0:v<=35?1:v<=75?2:3;}
+var GUIDE=[
+  {outdoor:{t:'자유',c:'#2a9d5c'},mask:{t:'불필요',c:'#2a9d5c'},sens:{t:'정상활동',c:'#2a9d5c'}},
+  {outdoor:{t:'가능',c:'#c89010'},mask:{t:'선택',  c:'#c89010'},sens:{t:'주의',    c:'#c89010'}},
+  {outdoor:{t:'자제',c:'#e05010'},mask:{t:'착용권고',c:'#e05010'},sens:{t:'외출자제',c:'#e05010'}},
+  {outdoor:{t:'금지',c:'#a020c8'},mask:{t:'착용필수',c:'#a020c8'},sens:{t:'외출금지',c:'#a020c8'}}
+];
+function setSvgCol(iconId, color) {
+  var el = document.getElementById(iconId); if (!el) return;
+  var ids = el.querySelectorAll('[id]');
+  for (var i=0;i<ids.length;i++){
+    if (ids[i].getAttribute('fill')&&ids[i].getAttribute('fill')!=='none'&&ids[i].getAttribute('fill')!=='#080808')
+      ids[i].setAttribute('fill',color);
+    if (ids[i].getAttribute('stroke')&&ids[i].getAttribute('stroke')!=='none'&&ids[i].getAttribute('stroke')!=='#080808')
+      ids[i].setAttribute('stroke',color);
+  }
+}
+function renderGuide(lv){
+  var g=GUIDE[lv], ks=['outdoor','mask','sens'];
+  for(var i=0;i<3;i++){
+    setSvgCol('icon-'+ks[i],g[ks[i]].c);
+    document.getElementById('txt-'+ks[i]).textContent=g[ks[i]].t;
+    document.getElementById('txt-'+ks[i]).style.color=g[ks[i]].c;
+  }
+}
+function renderAir(v10,v25){
+  var i10=gi10(v10),i25=gi25(v25);
+  var apply=function(dotId,grId,valId,v,idx){
+    var c=GC[idx];
+    document.getElementById(dotId).style.background=c;
+    document.getElementById(grId).textContent=GL[idx];
+    document.getElementById(grId).style.color=c;
+    document.getElementById(valId).textContent=Math.round(v)+' μg/m³';
+  };
+  apply('pm10-dot','pm10-grade','pm10-val',v10,i10);
+  apply('pm25-dot','pm25-grade','pm25-val',v25,i25);
+  renderGuide(Math.max(i10,i25));
+}
+function fetchAir(){
+  var url='https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+cfg.lat+'&longitude='+cfg.lon+'&hourly=pm10,pm2p5&timezone=Asia%2FSeoul&forecast_days=1';
+  var xhr=new XMLHttpRequest(); xhr.open('GET',url,true);
+  xhr.onreadystatechange=function(){
+    if(xhr.readyState!==4)return;
+    if(xhr.status===200){
+      try{
+        var d=JSON.parse(xhr.responseText);
+        if(!d||!d.hourly||!Array.isArray(d.hourly.pm10)||!Array.isArray(d.hourly.pm2p5)){
+          document.getElementById('air-update').textContent='데이터없음'; return;
+        }
+        var p10=d.hourly.pm10, p25=d.hourly.pm2p5;
+        var idx=Math.min(new Date().getHours(), p10.length-1);
+        if(idx<0){document.getElementById('air-update').textContent='데이터없음'; return;}
+        while(idx>0&&(p10[idx]==null||p10[idx]===undefined||p25[idx]==null||p25[idx]===undefined))idx--;
+        var v10=typeof p10[idx]==='number'?p10[idx]:0;
+        var v25=typeof p25[idx]==='number'?p25[idx]:0;
+        renderAir(v10,v25);
+        var t=new Date();
+        document.getElementById('air-update').textContent='대기 '+pad(t.getHours())+':'+pad(t.getMinutes());
+      }catch(e){document.getElementById('air-update').textContent='오류';}
+    }else{document.getElementById('air-update').textContent='오류 '+xhr.status;}
+  };
+  xhr.send();
+}
+fetchAir();
+setInterval(fetchAir,30*60*1000);
+
+/* ═══════════════════════════════
+   번인 방지
+═══════════════════════════════ */
+var dEl=document.getElementById('drift'),ldx=0,ldy=0;
+function drift(){
+  var dx,dy,t=0;
+  do{dx=Math.round((Math.random()-.5)*36);dy=Math.round((Math.random()-.5)*16);t++;}
+  while(Math.abs(dx-ldx)<6&&Math.abs(dy-ldy)<4&&t<10);
+  ldx=dx;ldy=dy;
+  dEl.style.webkitTransform='translate('+dx+'px,'+dy+'px)';
+  dEl.style.transform='translate('+dx+'px,'+dy+'px)';
+}
+drift(); setInterval(drift,3*60*1000);
+
+/* ═══════════════════════════════
+   설정 패널
+═══════════════════════════════ */
+function resetStorage(){
+  if(!confirm('저장된 시간표·설정을 모두 초기화합니까?')) return;
+  try { localStorage.removeItem('clk_cfg4'); } catch(e){}
+  location.reload();
+}
+function openSettings(){document.getElementById('overlay').className='open';}
+function closeSettings(){document.getElementById('overlay').className='';}
+function saveLocation(){
+  var lat=parseFloat(document.getElementById('lat-in').value);
+  var lon=parseFloat(document.getElementById('lon-in').value);
+  if(isNaN(lat)||isNaN(lon)){alert('올바른 숫자를 입력하세요.');return;}
+  cfg.lat=lat;cfg.lon=lon;saveCfg();
+  document.getElementById('air-update').textContent='위치 변경 중...';
+  fetchAir();closeSettings();
+}
+document.getElementById('overlay').addEventListener('click',function(e){if(e.target===this)closeSettings();});
+</script>
+</body>
+</html>
