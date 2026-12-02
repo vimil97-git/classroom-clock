@@ -391,7 +391,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-02.7';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-02.8';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -1184,7 +1184,7 @@ function drift() {
 
 /* ═══════════════════════════════
    새 버전 자동 반영 — 10분마다 저장소의 index.html 버전을 확인.
-   새로 고치면 소리를 다시 깨워야(화면 터치) 하므로, 수업 시간(08~15시)에 이미
+   새로 고치면 소리를 다시 깨워야(화면 터치) 하므로, 수업 시간(08:30~14:30)에 이미
    소리가 켜져 있으면 미뤘다가 그 외 시간에 새로 고침.
 ═══════════════════════════════ */
 var pendingUpdate = false;
@@ -1202,8 +1202,8 @@ function checkUpdate() {
 function tryReload() {
   if (!pendingUpdate) return;
   if ($('overlay').className === 'open' || $('alarm-overlay').className === 'show') return;
-  var h = new Date().getHours();
-  if (audioUnlocked && alarmActive && h >= 8 && h < 15) return;
+  var n = new Date(), t = n.getHours() * 60 + n.getMinutes();
+  if (audioUnlocked && alarmActive && t >= 8 * 60 + 30 && t < 14 * 60 + 30) return;   /* 08:30~14:30 */
   location.reload();
 }
 
