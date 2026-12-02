@@ -402,7 +402,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-02.12';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-02.13';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -493,8 +493,14 @@ function setMode(m, save) {
 var DAYS = ['일','월','화','수','목','금','토'];
 var lastDateKey = '';
 
+/* 화면이 꺼졌다 켜지는 등으로 스크립트가 멈췄다 다시 돌면(1분 넘게 건너뜀) 자료를 바로 다시 받음 */
+var lastTickMs = 0;
 function tick() {
-  var now = new Date();
+  var now = new Date(), nowMs = now.getTime();
+  if (lastTickMs && nowMs - lastTickMs > 60 * 1000) {
+    setTimeout(function() { fetchAir(); fetchTimetable(); checkAlarm(); }, 500);
+  }
+  lastTickMs = nowMs;
   var y = now.getFullYear(), mo = now.getMonth()+1, d = now.getDate(), dw = now.getDay();
   var dateKey = curMode + y + '-' + mo + '-' + d;
   if (dateKey !== lastDateKey) {
@@ -1370,7 +1376,7 @@ if (cfg.sheetsUrl) { setSheetMsg('저장된 URL 로딩 중...', '#80a0e0'); fetc
 setInterval(tick, 1000);
 checkAlarm(); setInterval(checkAlarm, 30000);
 renderLocStatus();
-fetchAir(); setInterval(fetchAir, 15 * 60 * 1000);
+fetchAir(); setInterval(fetchAir, 5 * 60 * 1000);
 setTimeout(function() { locateDevice(false); }, 1500); setInterval(function() { locateDevice(false); }, 6 * 3600 * 1000);
 fetchTimetable(); setInterval(fetchTimetable, 15 * 60 * 1000);
 renderSignal(-1); renderGuide(-1);

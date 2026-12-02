@@ -3,7 +3,7 @@
 #  - 이 폴더의 상위 폴더에서 '시간표 작성용(...) week NN.xlsx' 중 최근 2개 주를 읽음
 #  - 시트 '1. ...'(주안 작성용)의 CD8:CI14 = 우리 반 시간표, BI5 = 주 날짜
 #  - 바뀐 주만 GitHub 저장소의 timetable.json에 올림 → 화면이 자동으로 읽음
-#  - 같은 실행에서 1시간에 한 번(매시 25분 이후) GitHub에 '미세먼지 데이터 갱신' 실행을 요청
+#  - 같은 실행에서 매시 한 번(그 시의 25분 이후) GitHub에 '미세먼지 데이터 갱신' 실행을 요청
 #    (GitHub 예약 실행이 자주 빠지므로 교실 PC가 대신 깨움. 토큰에 Actions 읽기·쓰기 권한 필요)
 #  실행:  -Setup  처음 설정(토큰 저장 + 30분마다 자동 실행 등록)
 #         (없음)  지금 한 번 보내기
@@ -192,7 +192,8 @@ function Request-AirUpdate([switch]$Force) {
     if (Test-Path $AirFile) {
       $last = [datetime]::MinValue
       if ([datetime]::TryParse((Get-Content -LiteralPath $AirFile -Raw).Trim(), [ref]$last)) {
-        if (($now - $last).TotalMinutes -lt 45) { return }
+        # 같은 시(時)의 25분 이후에 이미 요청했으면 건너뜀 → 매시 한 번씩은 반드시 요청
+        if ($last.Date -eq $now.Date -and $last.Hour -eq $now.Hour -and $last.Minute -ge 25) { return }
       }
     }
   }
