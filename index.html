@@ -305,7 +305,7 @@ body.m-date .guide-text { font-size:2.8vw; }
   <div id="an-bottom">
     <div class="an-line" id="an-pm">--</div>
     <div class="an-line" id="an-guide"></div>
-    <div id="an-status"><span id="an-update">--</span><button class="act-btn" id="an-act" onclick="activateAlarm()">🔔 알람 활성화</button></div>
+    <div id="an-status"><span id="an-update">--</span><button class="act-btn ready" id="an-act" onclick="toggleAlarm()">🔔 알람 켜짐</button></div>
   </div>
   <svg id="an-hands" xmlns="http://www.w3.org/2000/svg"></svg>
 </div>
@@ -313,7 +313,7 @@ body.m-date .guide-text { font-size:2.8vw; }
 <div id="bottom-bar">
   <div id="air-update">--</div>
   <div id="sheet-status">시트 미연결</div>
-  <button class="act-btn" id="activate-btn" onclick="activateAlarm()">🔔 알람 활성화</button>
+  <button class="act-btn ready" id="activate-btn" onclick="toggleAlarm()">🔔 알람 켜짐</button>
 </div>
 
 <div id="settings-btn" onclick="openSettings()">
@@ -427,7 +427,7 @@ var MODES = ['digital','date','analog'];
 
 var cfg = {
   showSec:true, useKorean:true, lat:37.4551, lon:126.7321,
-  mode:'digital', station:'',
+  mode:'digital', station:'', alarmOn:true,
   periods: DEF_PERIODS.slice(),
   schedule: JSON.parse(JSON.stringify(DEF_SCHEDULE)),
   sheetsUrl: '', sheetsLastFetch: ''
@@ -810,19 +810,42 @@ function saveManual() {
 /* ═══════════════════════════════
    오디오 + 알람
 ═══════════════════════════════ */
-var audioCtx = null, alarmActive = false;
+/* 알람: 기본은 켜짐(설정에 저장). 소리는 iOS 규칙상 화면을 한 번 터치해야 나므로,
+   페이지 아무 곳이나 처음 터치할 때 소리를 깨움. 화면 알림은 터치 없이도 뜸. */
+var audioCtx = null, audioUnlocked = false, alarmActive = (cfg.alarmOn !== false);
 
-function activateAlarm() {
+function ensureAudio() {
   try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.resume && audioCtx.state === 'suspended') audioCtx.resume();
     var buf = audioCtx.createBuffer(1, 1, 22050);
     var src = audioCtx.createBufferSource();
     src.buffer = buf; src.connect(audioCtx.destination);
     if (src.start) src.start(0); else src.noteOn(0);
-    alarmActive = true;
-    var ids = ['activate-btn','an-act'];
-    for (var i = 0; i < 2; i++) { $(ids[i]).textContent = '🔔 켜짐'; $(ids[i]).className = 'act-btn ready'; }
-  } catch(e) { alert('오디오 활성화 실패'); }
+    audioUnlocked = true;
+  } catch(e) {}
+  updateAlarmBtn();
+}
+function unlockOnce() {
+  ensureAudio();
+  if (audioUnlocked) {
+    document.removeEventListener('touchend', unlockOnce, false);
+    document.removeEventListener('click', unlockOnce, false);
+  }
+}
+document.addEventListener('touchend', unlockOnce, false);
+document.addEventListener('click', unlockOnce, false);
+
+function updateAlarmBtn() {
+  var txt = alarmActive ? (audioUnlocked ? '🔔 알람 켜짐' : '🔔 알람 켜짐 · 화면 터치 시 소리') : '🔕 알람 꺼짐';
+  var ids = ['activate-btn','an-act'];
+  for (var i = 0; i < 2; i++) { $(ids[i]).textContent = txt; $(ids[i]).className = 'act-btn' + (alarmActive ? ' ready' : ''); }
+}
+function toggleAlarm() {
+  alarmActive = !alarmActive;
+  cfg.alarmOn = alarmActive; saveCfg();
+  if (alarmActive) ensureAudio();
+  updateAlarmBtn();
 }
 function playBeep() {
   if (!audioCtx) return;
@@ -838,7 +861,7 @@ function beepOne(f, s, d) {
   if (o.start) { o.start(audioCtx.currentTime + s); o.stop(audioCtx.currentTime + s + d + 0.05); }
   else { o.noteOn(audioCtx.currentTime + s); o.noteOff(audioCtx.currentTime + s + d + 0.05); }
 }
-function testAlarm() { if (!alarmActive) activateAlarm(); closeSettings(); showAlarm('과학', 3); }
+function testAlarm() { ensureAudio(); closeSettings(); showAlarm('과학', 3); }
 
 var firedAlarms = {};
 
@@ -1165,7 +1188,7 @@ $('overlay').addEventListener('click', function(e) { if (e.target === this) clos
 $('lat-in').value = cfg.lat;
 $('lon-in').value = cfg.lon;
 if (cfg.sheetsUrl) $('sheets-url').value = cfg.sheetsUrl;
-applyAmpmState();
+applyAmpmState(); updateAlarmBtn();
 buildPeriodGrid(); buildTimetableGrid();
 setMode(curMode, false);
 applySecState();
