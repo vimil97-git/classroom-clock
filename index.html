@@ -57,32 +57,41 @@ html, body { width:100%; height:100%; background:#000; overflow:hidden;
 #next-alarm-text { color:#a8a49c; font-size:1.9vw; font-weight:500; letter-spacing:0.05em; }
 #next-alarm-text.soon, #an-next.soon { color:#f0a030; }
 
-/* ── 미세먼지 + 가이드 ── */
+/* ── 미세먼지: 신호등 + 작은 수치 + 행동 요령 ── */
 #air-row { width:100%; display:-webkit-flex; display:flex;
-  -webkit-align-items:stretch; align-items:stretch; -webkit-flex:1.3; flex:1.3; }
-#pm-panel { display:-webkit-flex; display:flex;
-  -webkit-flex-direction:column; flex-direction:column;
-  -webkit-justify-content:center; justify-content:center; -webkit-flex:1; flex:1; }
-.pm-item { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; }
-.pm-item + .pm-item { margin-top:1.4vh; }
-.pm-dot { width:2.8vw; height:2.8vw; min-width:16px; min-height:16px; border-radius:50%; margin-right:1.5vw;
-  -webkit-flex-shrink:0; flex-shrink:0; -webkit-transition:background 0.6s; transition:background 0.6s; }
-.pm-info { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
-.pm-name  { color:#b4b0a8; font-size:1.7vw; font-weight:500; line-height:1.1; }
-.pm-grade { font-size:2.7vw; font-weight:700; line-height:1.2; -webkit-transition:color 0.6s; transition:color 0.6s; }
-.pm-val   { color:#a09c94; font-size:1.5vw; font-weight:500; line-height:1.1; }
-#divider  { width:1px; background:#2e2e2e; -webkit-align-self:stretch; align-self:stretch; margin:0.5vh 3vw; }
+  -webkit-align-items:center; align-items:center; -webkit-flex:1.3; flex:1.3; }
+#signal { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+  -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center;
+  -webkit-flex-shrink:0; flex-shrink:0; margin-right:2.5vw; }
+#sig-lamp { width:18vmin; height:18vmin; border-radius:50%; background:#2a2a2a;
+  display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
+  -webkit-justify-content:center; justify-content:center; text-align:center;
+  -webkit-transition:background 0.6s; transition:background 0.6s; }
+#sig-text { font-size:4.8vmin; font-weight:800; line-height:1.05; color:#8a867e; }
+#sig-text.long { font-size:4.1vmin; }
+#sig-scale { margin-top:1.4vmin; display:-webkit-flex; display:flex; }
+#sig-scale i { display:block; width:1.8vmin; height:1.8vmin; border-radius:50%; margin:0 0.45vmin; opacity:0.25; }
+#pm-panel { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+  -webkit-justify-content:center; justify-content:center; -webkit-flex-shrink:0; flex-shrink:0; }
+.pm-item + .pm-item { margin-top:1.6vh; }
+.pm-name { color:#a8a49c; font-size:1.4vw; font-weight:500; line-height:1.2; }
+.pm-line { color:#c8c4bc; font-size:1.7vw; font-weight:500; line-height:1.3; white-space:nowrap; }
+.pm-dot { display:inline-block; width:1.1vw; height:1.1vw; min-width:8px; min-height:8px; border-radius:50%;
+  margin-right:0.5vw; vertical-align:0.05em; }
+.pm-grade { font-weight:800; margin-right:0.4vw; }
+.pm-val { color:#a8a49c; }
+#divider  { width:1px; background:#2e2e2e; -webkit-align-self:stretch; align-self:stretch; margin:1vh 2.5vw; }
 #guide-panel { display:-webkit-flex; display:flex;
   -webkit-align-items:center; align-items:center;
-  -webkit-justify-content:space-around; justify-content:space-around; -webkit-flex:2; flex:2; }
+  -webkit-justify-content:space-around; justify-content:space-around; -webkit-flex:1; flex:1; }
 .guide-item { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
   -webkit-align-items:center; align-items:center; -webkit-flex:1; flex:1; margin:0 0.5vw; }
-.guide-icon { width:6.5vw; height:6.5vw; margin-bottom:0.6vh; display:-webkit-flex; display:flex;
-  -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
-.guide-icon svg { width:100%; height:100%; }
-.guide-label { color:#b4b0a8; font-size:1.5vw; font-weight:500; text-align:center; margin-bottom:0.4vh; }
-.guide-text  { font-size:1.9vw; font-weight:700; text-align:center;
+.guide-icon { width:11vmin; height:11vmin; margin-bottom:0.8vh; }
+.guide-icon svg { width:100%; height:100%; display:block; }
+.guide-label { color:#c8c4bc; font-size:1.7vw; font-weight:600; text-align:center; margin-bottom:0.3vh; }
+.guide-text  { font-size:2.6vw; font-weight:800; text-align:center; color:#8a867e; white-space:nowrap; line-height:1.15;
   -webkit-transition:color 0.6s; transition:color 0.6s; }
+.guide-text.two { font-size:2.05vw; }
 
 /* ── 하단 바 ── */
 #bottom-bar { position:absolute; bottom:1.5vh; left:0; right:0; padding:0 2vw;
@@ -115,14 +124,18 @@ body.m-date #d-year { font-size:0.36em; margin:0 0 0.12em 0; }
 body.m-date #next-alarm-row { margin:1vh 0 2vh; }
 body.m-date #next-alarm-text { font-size:2.6vw; }
 body.m-date #air-row { -webkit-flex:1.5; flex:1.5; }
-body.m-date .pm-dot { width:4vw; height:4vw; margin-right:2vw; }
-body.m-date .pm-name { font-size:2.3vw; }
-body.m-date .pm-grade { font-size:4vw; }
-body.m-date .pm-val { font-size:2.1vw; }
+body.m-date #sig-lamp { width:27vmin; height:27vmin; }
+body.m-date #sig-text { font-size:7vmin; }
+body.m-date #sig-text.long { font-size:6vmin; }
+body.m-date #sig-scale i { width:2.4vmin; height:2.4vmin; }
+body.m-date .pm-name { font-size:1.9vw; }
+body.m-date .pm-line { font-size:2.4vw; }
+body.m-date .pm-dot { width:1.5vw; height:1.5vw; }
 body.m-date .pm-item + .pm-item { margin-top:2.5vh; }
-body.m-date .guide-icon { width:9vw; height:9vw; }
-body.m-date .guide-label { font-size:2.1vw; }
-body.m-date .guide-text { font-size:2.8vw; }
+body.m-date .guide-icon { width:16vmin; height:16vmin; }
+body.m-date .guide-label { font-size:2.3vw; }
+body.m-date .guide-text { font-size:3.4vw; }
+body.m-date .guide-text.two { font-size:2.8vw; }
 
 /* 아날로그 내부 정보 */
 #an-face, #an-hands { position:absolute; top:0; left:0; }
@@ -231,65 +244,25 @@ body.m-date .guide-text { font-size:2.8vw; }
   </div>
   <div id="next-alarm-row"><span id="next-alarm-text">알람 설정 없음</span></div>
   <div id="air-row">
+    <div id="signal">
+      <div id="sig-lamp"><span id="sig-text">--</span></div>
+      <div id="sig-scale"><i></i><i></i><i></i><i></i></div>
+    </div>
     <div id="pm-panel">
       <div class="pm-item">
-        <div class="pm-dot" id="pm10-dot" style="background:#5a564e;"></div>
-        <div class="pm-info">
-          <span class="pm-name">미세먼지 PM10</span>
-          <span class="pm-grade" id="pm10-grade" style="color:#8a867e;">--</span>
-          <span class="pm-val"   id="pm10-val">-- μg/m³</span>
-        </div>
+        <div class="pm-name">미세먼지 PM10</div>
+        <div class="pm-line"><span class="pm-dot" id="pm10-dot" style="background:#5a564e;"></span><span class="pm-grade" id="pm10-grade" style="color:#8a867e;">--</span><span class="pm-val" id="pm10-val">-- μg/m³</span></div>
       </div>
       <div class="pm-item">
-        <div class="pm-dot" id="pm25-dot" style="background:#5a564e;"></div>
-        <div class="pm-info">
-          <span class="pm-name">초미세먼지 PM2.5</span>
-          <span class="pm-grade" id="pm25-grade" style="color:#8a867e;">--</span>
-          <span class="pm-val"   id="pm25-val">-- μg/m³</span>
-        </div>
+        <div class="pm-name">초미세먼지 PM2.5</div>
+        <div class="pm-line"><span class="pm-dot" id="pm25-dot" style="background:#5a564e;"></span><span class="pm-grade" id="pm25-grade" style="color:#8a867e;">--</span><span class="pm-val" id="pm25-val">-- μg/m³</span></div>
       </div>
     </div>
     <div id="divider"></div>
     <div id="guide-panel">
-      <div class="guide-item">
-        <div class="guide-icon" id="icon-outdoor">
-          <svg viewBox="0 0 40 40" fill="none">
-            <circle cx="20" cy="7" r="4" id="go-h" fill="#5a564e"/>
-            <path d="M13 18 Q20 13 27 18 L25 29 H15 Z" id="go-b" fill="#5a564e"/>
-            <line x1="16" y1="29" x2="13" y2="38" stroke="#5a564e" stroke-width="2.5" stroke-linecap="round" id="go-l1"/>
-            <line x1="24" y1="29" x2="27" y2="38" stroke="#5a564e" stroke-width="2.5" stroke-linecap="round" id="go-l2"/>
-            <line x1="13" y1="20" x2="7"  y2="27" stroke="#5a564e" stroke-width="2.5" stroke-linecap="round" id="go-a1"/>
-            <line x1="27" y1="20" x2="33" y2="27" stroke="#5a564e" stroke-width="2.5" stroke-linecap="round" id="go-a2"/>
-          </svg>
-        </div>
-        <div class="guide-label">야외활동</div>
-        <div class="guide-text" id="txt-outdoor" style="color:#8a867e;">--</div>
-      </div>
-      <div class="guide-item">
-        <div class="guide-icon" id="icon-mask">
-          <svg viewBox="0 0 40 40" fill="none">
-            <rect x="5" y="13" width="30" height="17" rx="6" id="gm-b" fill="#5a564e"/>
-            <line x1="5" y1="19" x2="35" y2="19" stroke="#080808" stroke-width="1.5"/>
-            <line x1="5" y1="25" x2="35" y2="25" stroke="#080808" stroke-width="1.5"/>
-            <path d="M5 15 Q1 22 5 29" stroke="#5a564e" stroke-width="2" fill="none" stroke-linecap="round" id="gm-s1"/>
-            <path d="M35 15 Q39 22 35 29" stroke="#5a564e" stroke-width="2" fill="none" stroke-linecap="round" id="gm-s2"/>
-          </svg>
-        </div>
-        <div class="guide-label">마스크</div>
-        <div class="guide-text" id="txt-mask" style="color:#8a867e;">--</div>
-      </div>
-      <div class="guide-item">
-        <div class="guide-icon" id="icon-sens">
-          <svg viewBox="0 0 40 40" fill="none">
-            <circle cx="20" cy="9" r="5.5" id="gs-h" fill="#5a564e"/>
-            <path d="M13 22 Q20 17 27 22 L25 32 H15 Z" id="gs-b" fill="#5a564e"/>
-            <line x1="16" y1="32" x2="13" y2="38" stroke="#5a564e" stroke-width="2.5" stroke-linecap="round" id="gs-l1"/>
-            <line x1="24" y1="32" x2="27" y2="38" stroke="#5a564e" stroke-width="2.5" stroke-linecap="round" id="gs-l2"/>
-          </svg>
-        </div>
-        <div class="guide-label">민감군</div>
-        <div class="guide-text" id="txt-sens" style="color:#8a867e;">--</div>
-      </div>
+      <div class="guide-item"><div class="guide-icon" id="icon-outdoor"></div><div class="guide-label">야외활동</div><div class="guide-text" id="txt-outdoor">--</div></div>
+      <div class="guide-item"><div class="guide-icon" id="icon-mask"></div><div class="guide-label">마스크</div><div class="guide-text" id="txt-mask">--</div></div>
+      <div class="guide-item"><div class="guide-icon" id="icon-sens"></div><div class="guide-label">민감군</div><div class="guide-text" id="txt-sens">--</div></div>
     </div>
   </div>
 </div>
@@ -418,7 +391,7 @@ body.m-date .guide-text { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-02.5';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-02.7';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -993,31 +966,83 @@ function fetchTimetable() {
    1순위: air.json의 에어코리아 측정값(kr)  — 네이버와 같은 출처
    2순위: Open-Meteo 예보 모델(직접 → 안 되면 air.json의 모델값)
 ═══════════════════════════════ */
-var GC = ['#34b36a','#e0a418','#f06020','#b040e0'];
+var GC = ['#3d9bff','#2ec95c','#ffb020','#ff4d4d'];   /* 에어코리아식: 좋음 파랑, 보통 초록, 나쁨 노랑, 매우나쁨 빨강 */
+var TC = ['#ffffff','#06331a','#2a1a00','#ffffff'];   /* 신호등 안 글자색 */
+var GRAY = '#5a564e';
 var GL = ['좋음','보통','나쁨','매우나쁨'];
 function gi10(v) { return v <= 30 ? 0 : v <= 80 ? 1 : v <= 150 ? 2 : 3; }
 function gi25(v) { return v <= 15 ? 0 : v <= 35 ? 1 : v <= 75 ? 2 : 3; }
-var GUIDE = [
-  {outdoor:{t:'자유',c:GC[0]},mask:{t:'불필요',c:GC[0]},sens:{t:'정상활동',c:GC[0]}},
-  {outdoor:{t:'가능',c:GC[1]},mask:{t:'선택',c:GC[1]},sens:{t:'주의',c:GC[1]}},
-  {outdoor:{t:'자제',c:GC[2]},mask:{t:'착용권고',c:GC[2]},sens:{t:'외출자제',c:GC[2]}},
-  {outdoor:{t:'금지',c:GC[3]},mask:{t:'착용필수',c:GC[3]},sens:{t:'외출금지',c:GC[3]}}
-];
+/* 행동 요령 — 환경부·에어코리아 행동요령 문구 기준.
+   s = 그 항목의 색 단계. 민감군은 같은 등급에서 한 단계 엄격한 색(보통부터 노랑). '\n'은 줄바꿈 */
+var GUIDE = {
+  outdoor: { t:['자유', '자유', '오래·무리하게\n하지 않기', '실외활동\n제한'], s:[0, 1, 2, 3] },
+  mask:    { t:['불필요', '선택', '착용 권고', '착용'],                  s:[0, 1, 2, 3] },
+  sens:    { t:['정상 활동', '몸 상태\n유의', '실외활동\n자제', '실내 활동'], s:[0, 2, 3, 3] }
+};
+function gInfo(k, lv) {
+  if (lv < 0) return { t:'--', s:-1, c:'#8a867e' };
+  var g = GUIDE[k];
+  return { t:g.t[lv], s:g.s[lv], c:GC[g.s[lv]] };
+}
 var AIR = null;   /* {v10, v25, i10, i25, lv} */
 var airLabel = '--';
 
-function setSvgCol(iconId, color) {
-  var el = $(iconId); if (!el) return;
-  var ids = el.querySelectorAll('[id]');
-  for (var i = 0; i < ids.length; i++) {
-    var f = ids[i].getAttribute('fill'), s = ids[i].getAttribute('stroke');
-    if (f && f !== 'none' && f !== '#080808') ids[i].setAttribute('fill', color);
-    if (s && s !== 'none' && s !== '#080808') ids[i].setAttribute('stroke', color);
+/* 행동 요령 아이콘 (lv: -1=자료 없음, 0~3) — 오른쪽 아래 배지: ✓ 괜찮음 / ! 주의 / ✕ 하지 않기 */
+function badge(kind, c) {
+  if (!kind) return '';
+  var b = '<circle cx="38" cy="38" r="9" fill="' + c + '" stroke="#000" stroke-width="2.5"/>';
+  if (kind === 'ok') b += '<path d="M33.5 38.5 L36.8 41.8 L42.5 35" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+  else if (kind === 'warn') b += '<line x1="38" y1="32.5" x2="38" y2="39" stroke="#000" stroke-width="3" stroke-linecap="round"/><circle cx="38" cy="43" r="1.7" fill="#000"/>';
+  else b += '<path d="M34.3 34.3 L41.7 41.7 M41.7 34.3 L34.3 41.7" stroke="#000" stroke-width="3" stroke-linecap="round"/>';
+  return b;
+}
+function iconSvg(kind, lv, sev) {
+  var c = sev >= 0 ? GC[sev] : GRAY, g = '';
+  var st = ' stroke="' + c + '" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+  if (kind === 'outdoor') {          /* 달리는 사람 */
+    g = '<circle cx="27" cy="7.5" r="4.5" fill="' + c + '"/>' +
+        '<path d="M25 14 L21 27"' + st + '/><path d="M15 19 L23 15.5 L30 20"' + st + '/>' +
+        '<path d="M21 27 L28 33 L27 42"' + st + '/><path d="M21 27 L16 35 L9 36"' + st + '/>' +
+        badge(sev < 0 ? '' : sev <= 1 ? 'ok' : sev === 2 ? 'warn' : 'no', c);
+  } else if (kind === 'mask') {      /* 얼굴: 좋음은 웃는 얼굴, 보통은 마스크 테두리, 나쁨부터 마스크 착용 */
+    g = '<circle cx="21" cy="21" r="16" stroke="' + c + '" stroke-width="3" fill="none"/>' +
+        '<circle cx="15" cy="17" r="2.2" fill="' + c + '"/><circle cx="27" cy="17" r="2.2" fill="' + c + '"/>';
+    if (lv <= 0) g += '<path d="M14 25 Q21 31 28 25" stroke="' + c + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    else g += '<path d="M9 23 L4 19 M33 23 L38 19" stroke="' + c + '" stroke-width="2.5" stroke-linecap="round"/>' +
+              '<rect x="9" y="21" width="24" height="12" rx="4" stroke="' + c + '" stroke-width="2.5" fill="' + (lv >= 2 ? c : 'none') + '"/>';
+    g += badge(lv >= 2 ? 'warn' : '', c);
+  } else {                           /* 민감군: 어른과 어린이 */
+    g = '<circle cx="15" cy="12" r="6" fill="' + c + '"/><path d="M3 38 Q3 21 15 21 Q27 21 27 38 Z" fill="' + c + '"/>' +
+        '<circle cx="32" cy="19" r="4.2" fill="' + c + '"/><path d="M25 38 Q25 26 32 26 Q39 26 39 38 Z" fill="' + c + '"/>' +
+        badge(sev < 0 ? '' : sev === 0 ? 'ok' : sev === 2 ? 'warn' : 'no', c);
+  }
+  return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' + g + '</svg>';
+}
+function renderSignal(lv) {
+  var lamp = $('sig-lamp'), t = $('sig-text'), dots = $('sig-scale').getElementsByTagName('i'), i;
+  if (lv < 0) { lamp.style.background = '#2a2a2a'; lamp.style.boxShadow = 'none'; t.innerHTML = '--'; t.className = ''; t.style.color = '#8a867e'; }
+  else {
+    lamp.style.background = GC[lv];
+    lamp.style.boxShadow = '0 0 4vmin ' + GC[lv];
+    t.innerHTML = lv === 3 ? '매우<br>나쁨' : GL[lv];
+    t.className = lv === 3 ? 'long' : '';
+    t.style.color = TC[lv];
+  }
+  for (i = 0; i < dots.length; i++) { dots[i].style.background = GC[i]; dots[i].style.opacity = (i === lv) ? '1' : '0.25'; }
+}
+function renderGuide(lv) {
+  var ks = ['outdoor','mask','sens'];
+  for (var i = 0; i < 3; i++) {
+    var g = gInfo(ks[i], lv), el = $('txt-' + ks[i]);
+    $('icon-' + ks[i]).innerHTML = iconSvg(ks[i], lv, g.s);
+    el.innerHTML = g.t.replace(/\n/g, '<br>');
+    el.className = 'guide-text' + (g.t.indexOf('\n') >= 0 ? ' two' : '');
+    el.style.color = g.c;
   }
 }
 function isNum(v) { return typeof v === 'number' && !isNaN(v); }
 function renderOne(dotId, grId, valId, v, idx) {
-  var c = idx >= 0 ? GC[idx] : '#5a564e';
+  var c = idx >= 0 ? GC[idx] : GRAY;
   $(dotId).style.background = c;
   $(grId).textContent = idx >= 0 ? GL[idx] : '--';
   $(grId).style.color = idx >= 0 ? c : '#8a867e';
@@ -1029,18 +1054,11 @@ function renderAir(v10, v25) {
   renderOne('pm25-dot','pm25-grade','pm25-val', v25, i25);
   var lv = Math.max(i10, i25);
   AIR = { v10:v10, v25:v25, i10:i10, i25:i25, lv:lv };
-  if (lv >= 0) {
-    var g = GUIDE[lv], ks = ['outdoor','mask','sens'];
-    for (var i = 0; i < 3; i++) {
-      setSvgCol('icon-' + ks[i], g[ks[i]].c);
-      $('txt-' + ks[i]).textContent = g[ks[i]].t;
-      $('txt-' + ks[i]).style.color = g[ks[i]].c;
-    }
-  }
+  renderSignal(lv); renderGuide(lv);
   drawAnalogAir();
 }
 function anPart(name, v, idx) {
-  var c = idx >= 0 ? GC[idx] : '#5a564e';
+  var c = idx >= 0 ? GC[idx] : GRAY;
   return '<span class="an-dot" style="background:' + c + '"></span>' + name + ' <b style="color:' + c + '">' +
     (idx >= 0 ? GL[idx] : '--') + '</b> ' + (isNum(v) ? Math.round(v) : '--');
 }
@@ -1049,9 +1067,9 @@ function drawAnalogAir() {
   if (!AIR) return;
   $('an-pm').innerHTML = anPart('미세먼지', AIR.v10, AIR.i10) + anPart('초미세먼지', AIR.v25, AIR.i25);
   if (AIR.lv >= 0) {
-    var g = GUIDE[AIR.lv];
-    $('an-guide').innerHTML = '야외활동 <b style="color:' + g.outdoor.c + '">' + g.outdoor.t + '</b> · 마스크 <b style="color:' +
-      g.mask.c + '">' + g.mask.t + '</b> · 민감군 <b style="color:' + g.sens.c + '">' + g.sens.t + '</b>';
+    var a = gInfo('outdoor', AIR.lv), m = gInfo('mask', AIR.lv), n = gInfo('sens', AIR.lv);
+    $('an-guide').innerHTML = '야외활동 <b style="color:' + a.c + '">' + a.t.replace(/\n/g, ' ') + '</b> · 마스크 <b style="color:' +
+      m.c + '">' + m.t + '</b> · 민감군 <b style="color:' + n.c + '">' + n.t.replace(/\n/g, ' ') + '</b>';
   }
 }
 function airSet(msg) { airLabel = msg; $('air-update').textContent = msg; $('an-update').textContent = msg; }
@@ -1223,6 +1241,7 @@ setInterval(tick, 1000);
 checkAlarm(); setInterval(checkAlarm, 30000);
 fetchAir(); setInterval(fetchAir, 15 * 60 * 1000);
 fetchTimetable(); setInterval(fetchTimetable, 15 * 60 * 1000);
+renderSignal(-1); renderGuide(-1);
 drift(); setInterval(drift, 60 * 1000);
 $('ver-lbl').textContent = 'v' + APP_VERSION;
 setTimeout(checkUpdate, 60 * 1000); setInterval(checkUpdate, 10 * 60 * 1000);
