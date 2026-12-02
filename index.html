@@ -324,6 +324,10 @@ body.m-date .guide-text.two { font-size:2.8vw; }
     <button class="tog on" id="sec-tog" onclick="toggleSec()">켜짐</button>
   </div>
   <div class="prow">
+    <div class="plabel">새 버전 자동 반영<small id="upd-note">화면을 고쳐 올리면 저절로 새로 고침(수업 중 08:30~14:30에는 미룸). 새로 고치면 소리를 내려고 화면을 한 번 터치해야 합니다.</small></div>
+    <button class="tog on" id="upd-tog" onclick="toggleUpdate()">켜짐</button>
+  </div>
+  <div class="prow">
     <div class="plabel">AM/PM 표기<small>오전/오후 또는 AM/PM</small></div>
     <button class="tog on" id="ampm-tog" onclick="toggleAmpm()">한국어</button>
   </div>
@@ -398,7 +402,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-02.11';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-02.12';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -409,7 +413,7 @@ var MODES = ['digital','date','analog'];
 
 var cfg = {
   showSec:true, useKorean:true, lat:37.4551, lon:126.7321,
-  mode:'digital', station:'', alarmOn:true, locMode:'auto', devLoc:null, devDenied:false,
+  mode:'digital', station:'', alarmOn:true, autoUpdate:true, locMode:'auto', devLoc:null, devDenied:false,
   periods: DEF_PERIODS.slice(),
   schedule: JSON.parse(JSON.stringify(DEF_SCHEDULE)),
   sheetsUrl: '', sheetsLastFetch: ''
@@ -1321,11 +1325,19 @@ function checkUpdate() {
 }
 function tryReload() {
   if (!pendingUpdate) return;
+  if (cfg.autoUpdate === false) { applyUpdState(); return; }
   if ($('overlay').className === 'open' || $('alarm-overlay').className === 'show') return;
   var n = new Date(), t = n.getHours() * 60 + n.getMinutes();
   if (audioUnlocked && alarmActive && t >= 8 * 60 + 30 && t < 14 * 60 + 30) return;   /* 08:30~14:30 */
   location.reload();
 }
+
+function applyUpdState() {
+  var on = cfg.autoUpdate !== false, b = $('upd-tog');
+  b.textContent = on ? '켜짐' : '꺼짐'; b.className = on ? 'tog on' : 'tog';
+  $('ver-lbl').textContent = 'v' + APP_VERSION + (pendingUpdate && !on ? ' · 새 버전 있음(새로 고침하면 반영)' : '');
+}
+function toggleUpdate() { cfg.autoUpdate = (cfg.autoUpdate === false); saveCfg(); applyUpdState(); if (cfg.autoUpdate) tryReload(); }
 
 /* ═══════════════════════════════
    설정 패널
@@ -1363,7 +1375,7 @@ setTimeout(function() { locateDevice(false); }, 1500); setInterval(function() { 
 fetchTimetable(); setInterval(fetchTimetable, 15 * 60 * 1000);
 renderSignal(-1); renderGuide(-1);
 drift(); setInterval(drift, 60 * 1000);
-$('ver-lbl').textContent = 'v' + APP_VERSION;
+applyUpdState();
 setTimeout(checkUpdate, 60 * 1000); setInterval(checkUpdate, 10 * 60 * 1000);
 var rsTimer = null;
 window.addEventListener('resize', function() {
