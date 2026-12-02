@@ -398,7 +398,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-02.10';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-02.11';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -633,6 +633,12 @@ function alarmSubj(cell) {
   for (var i = 0; i < ALARM_SUBJ.length; i++) if (cell.indexOf(ALARM_SUBJ[i]) !== -1) return ALARM_SUBJ[i];
   return '';
 }
+/* 매일(평일) 정해진 시각 알림 — beeps: 10초 간격 횟수, closeSec: 화면이 저절로 닫히는 시간(초) */
+var FIXED_ALARMS = [
+  { at:'08:40', title:'등교시각', color:'#ffd166', beeps:3, closeSec:30 },
+  { at:'16:20', title:'퇴근준비', color:'#c9b6ff', beeps:1, closeSec:30 }
+];
+function hmMin(hm) { var t = ('' + hm).split(':'); return parseInt(t[0], 10) * 60 + parseInt(t[1], 10); }
 function subjCls(cell) { var a = alarmSubj(cell); return a ? ' class="' + ALARM_CLS[a] + '"' : ''; }
 
 function parseSheetsCsv(raw) {
@@ -882,10 +888,15 @@ function updateNextAlarm() {
       if (diff < 0) continue;
       if (!best || diff < best.diff) best = { diff:diff, subject:subj, period:i+1 };
     }
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    for (var f = 0; f < FIXED_ALARMS.length; f++) {
+      var fd = hmMin(FIXED_ALARMS[f].at) - nowMin;
+      if (fd >= 0 && (!best || fd < best.diff)) best = { diff:fd, label:FIXED_ALARMS[f].title };
+    }
     if (!best) txt = '오늘 남은 알람 없음';
     else {
       var h = Math.floor(best.diff / 60), m = best.diff % 60;
-      txt = best.period + '교시 ' + best.subject + ' · ' + (h > 0 ? h + '시간 ' + m + '분 후' : m + '분 후');
+      txt = (best.label || (best.period + '교시 ' + best.subject)) + ' · ' + (h > 0 ? h + '시간 ' + m + '분 후' : m + '분 후');
       soon = best.diff <= 10;
     }
   }
@@ -909,25 +920,35 @@ function checkAlarm() {
     if (firedAlarms[key]) continue;
     if (now.getHours() * 60 + now.getMinutes() === at) { firedAlarms[key] = true; showAlarm(subj, i+1); }
   }
+  for (var f = 0; f < FIXED_ALARMS.length; f++) {
+    var fa = FIXED_ALARMS[f], fkey = dateStr + '-fx-' + f;
+    if (firedAlarms[fkey]) continue;
+    if (now.getHours() * 60 + now.getMinutes() === hmMin(fa.at)) {
+      firedAlarms[fkey] = true;
+      showAlarmBox(fa.at, fa.title, '', fa.color, fa.beeps, fa.closeSec);
+    }
+  }
 }
-/* 알람 화면: 확인을 누르지 않으면 소리는 10초마다 3분 동안, 화면은 5분 뒤 저절로 닫힘 */
+/* 알람 화면: 수업 알림은 확인을 누르지 않으면 소리 10초마다 3분(18번), 화면은 5분 뒤 저절로 닫힘 */
 var alarmBeepTimer = null, alarmCloseTimer = null;
 function showAlarm(subj, period) {
+  showAlarmBox(period + '교시', subj, (ALARM_LEAD[subj] || 5) + '분 후 수업 시작', ALARM_COL[subj] || '#5aaeff', 18, 300);
+}
+function showAlarmBox(top, title, sub, color, beeps, closeSec) {
   clearAlarmTimers();
-  $('alarm-period-lbl').textContent  = period + '교시';
-  $('alarm-subject-lbl').textContent = subj;
-  $('alarm-subject-lbl').style.color = ALARM_COL[subj] || '#5aaeff';
-  $('alarm-sub-lbl').textContent = (ALARM_LEAD[subj] || 5) + '분 후 수업 시작';
+  $('alarm-period-lbl').textContent = top;
+  $('alarm-subject-lbl').textContent = title;
+  $('alarm-subject-lbl').style.color = color;
+  $('alarm-sub-lbl').textContent = sub;
+  $('alarm-sub-lbl').style.display = sub ? '' : 'none';
   $('alarm-overlay').className = 'show';
   playBeep();
-  var started = new Date().getTime();
-  alarmBeepTimer = setInterval(function() {
-    if ($('alarm-overlay').className !== 'show' || new Date().getTime() - started >= 3 * 60 * 1000 - 500) {
-      clearInterval(alarmBeepTimer); alarmBeepTimer = null; return;
-    }
-    playBeep();
+  var count = 1;
+  if (beeps > 1) alarmBeepTimer = setInterval(function() {
+    if ($('alarm-overlay').className !== 'show' || count >= beeps) { clearInterval(alarmBeepTimer); alarmBeepTimer = null; return; }
+    playBeep(); count++;
   }, 10000);
-  alarmCloseTimer = setTimeout(dismissAlarm, 5 * 60 * 1000);
+  alarmCloseTimer = setTimeout(dismissAlarm, closeSec * 1000);
 }
 function clearAlarmTimers() {
   if (alarmBeepTimer) { clearInterval(alarmBeepTimer); alarmBeepTimer = null; }
