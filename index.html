@@ -328,17 +328,22 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 
   <div class="s-title">미세먼지</div>
   <div class="prow" style="display:block;">
-    <div class="plabel">측정소 (에어코리아 실측값)<small>기본은 인천 만수3동에서 가장 가까운 측정소. 네이버 날씨와 같은 측정소면 같은 값이 나옵니다. 측정값이 없으면 예보 모델 값으로 대신합니다.</small></div>
+    <div class="plabel">측정소 (에어코리아 실측값)<small>'자동'은 위 위치에서 가장 가까운 측정소(도시대기)를 씁니다. 네이버 날씨와 같은 측정소면 같은 값이 나옵니다. 측정값이 없으면 예보 모델 값으로 대신합니다.</small></div>
     <div class="hrow">
       <select id="station-sel" onchange="saveStation()"><option value="">(자료 불러오는 중)</option></select>
     </div>
   </div>
   <div class="prow" style="display:block;">
-    <div class="plabel">예보 모델 위치<small>측정값이 없을 때만 사용 — Open-Meteo (기본: 인천 만수3동)</small></div>
+    <div class="plabel">위치<small id="loc-status">위치 확인 중...</small></div>
     <div class="hrow">
-      <input type="number" id="lat-in" placeholder="위도 37.4551" step="0.01">
-      <input type="number" id="lon-in" placeholder="경도 126.7321" step="0.01">
+      <button class="tog grow" id="loc-auto" onclick="setLocMode('auto')">기기 위치 사용</button>
+      <button class="tog grow" id="loc-manual" onclick="setLocMode('manual')">직접 입력</button>
+    </div>
+    <div class="hrow">
+      <input type="number" id="lat-in" placeholder="위도 37.4551" step="0.0001">
+      <input type="number" id="lon-in" placeholder="경도 126.7321" step="0.0001">
       <button class="btn-blue" onclick="saveLocation()">저장</button>
+      <button class="btn-gray" onclick="setDefaultLoc()">인천 만수3동</button>
     </div>
   </div>
 
@@ -391,17 +396,18 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-02.8';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-02.9';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
   '3':['','','','','',''],'4':['','','','','',''],'5':['','','','','','']};
-var DEF_STATIONS = ['만수동','구월동']; /* 가까운 측정소 정보(kr.near)가 없을 때 이 순서로 찾음 */
+var DEF_STATIONS = ['만수동','구월동']; /* 측정소 좌표가 없을 때 이 순서로 찾음 */
+var DEF_LOC = { lat:37.4551, lon:126.7321, name:'인천 만수3동' };
 var MODES = ['digital','date','analog'];
 
 var cfg = {
   showSec:true, useKorean:true, lat:37.4551, lon:126.7321,
-  mode:'digital', station:'', alarmOn:true,
+  mode:'digital', station:'', alarmOn:true, locMode:'auto', devLoc:null, devDenied:false,
   periods: DEF_PERIODS.slice(),
   schedule: JSON.parse(JSON.stringify(DEF_SCHEDULE)),
   sheetsUrl: '', sheetsLastFetch: ''
@@ -1074,27 +1080,104 @@ function drawAnalogAir() {
 }
 function airSet(msg) { airLabel = msg; $('air-update').textContent = msg; $('an-update').textContent = msg; }
 
+/* ── 위치: 기기 위치 → 없으면 기본값(인천 만수3동), 설정에서 직접 입력 가능 ── */
+var locNote = '';
+function validLL(a, b) { return isNum(a) && isNum(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(a === 0 && b === 0); }
+function curLoc() {
+  if (cfg.locMode === 'manual' && validLL(cfg.lat, cfg.lon)) return { lat:cfg.lat, lon:cfg.lon, src:'manual' };
+  if (cfg.locMode !== 'manual' && cfg.devLoc && validLL(cfg.devLoc.lat, cfg.devLoc.lon)) return { lat:cfg.devLoc.lat, lon:cfg.devLoc.lon, src:'device' };
+  return { lat:DEF_LOC.lat, lon:DEF_LOC.lon, src:'default' };
+}
+function distKm(a1, o1, a2, o2) {
+  var r = Math.PI / 180, x = Math.sin((a2 - a1) * r / 2), y = Math.sin((o2 - o1) * r / 2);
+  var h = x * x + Math.cos(a1 * r) * Math.cos(a2 * r) * y * y;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
+}
+function renderLocStatus() {
+  var L = curLoc(), t;
+  if (L.src === 'device') t = '기기 위치 사용 중 — 위도 ' + L.lat.toFixed(4) + ', 경도 ' + L.lon.toFixed(4) + (cfg.devLoc.acc ? ' (오차 약 ' + cfg.devLoc.acc + 'm)' : '');
+  else if (L.src === 'manual') t = '직접 입력한 위치 사용 중 — 위도 ' + L.lat.toFixed(4) + ', 경도 ' + L.lon.toFixed(4);
+  else t = '기본값 ' + DEF_LOC.name + ' 사용 중' + (locNote ? ' — ' + locNote : '');
+  $('loc-status').textContent = t;
+  $('loc-auto').className = 'tog grow' + (cfg.locMode !== 'manual' ? ' on' : '');
+  $('loc-manual').className = 'tog grow' + (cfg.locMode === 'manual' ? ' on' : '');
+  $('lat-in').value = L.lat; $('lon-in').value = L.lon;
+}
+/* 위치 권한 창이 자꾸 뜨지 않도록: 받은 위치는 7일 동안 다시 묻지 않고, 거부하면 버튼을 다시 누를 때까지 묻지 않음 */
+function locateDevice(force) {
+  if (cfg.locMode === 'manual') return;
+  if (!navigator.geolocation) { locNote = '이 기기는 위치 기능을 쓸 수 없음'; renderLocStatus(); return; }
+  if (!force && cfg.devDenied) { locNote = '위치 권한이 거부됨'; renderLocStatus(); return; }
+  if (!force && cfg.devLoc && new Date().getTime() - (cfg.devLoc.t || 0) < 7 * 24 * 3600 * 1000) return;
+  if (force) { locNote = '기기 위치 확인 중...'; renderLocStatus(); }
+  navigator.geolocation.getCurrentPosition(function(p) {
+    cfg.devLoc = { lat:Math.round(p.coords.latitude * 10000) / 10000, lon:Math.round(p.coords.longitude * 10000) / 10000,
+                   acc:Math.round(p.coords.accuracy || 0), t:new Date().getTime() };
+    cfg.devDenied = false; locNote = ''; saveCfg();
+    renderLocStatus(); fetchAir();
+  }, function(err) {
+    if (err && err.code === 1) { cfg.devDenied = true; saveCfg(); locNote = '위치 권한이 거부됨(설정 › 개인정보 보호 › 위치 서비스에서 Safari 허용 후 [기기 위치 사용]을 다시 누르세요)'; }
+    else locNote = '기기 위치를 확인하지 못함';
+    renderLocStatus(); fetchAir();
+  }, { enableHighAccuracy:false, timeout:20000, maximumAge:3600000 });
+}
+function setLocMode(m) {
+  cfg.locMode = m; saveCfg();
+  if (m === 'auto') locateDevice(true);
+  renderLocStatus(); fetchAir();
+}
+function setDefaultLoc() {
+  cfg.locMode = 'manual'; cfg.lat = DEF_LOC.lat; cfg.lon = DEF_LOC.lon; saveCfg();
+  renderLocStatus(); fetchAir();
+}
+
 /* 에어코리아 측정값 적용 */
+function stFresh(st) {
+  if (!st || (!isNum(st.pm10) && !isNum(st.pm25))) return false;
+  var m = /(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})/.exec(st.t || '');
+  if (!m) return false;
+  return new Date().getTime() - new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]).getTime() <= 3 * 3600 * 1000;
+}
+function stationsByDistance(kr) {
+  var L = curLoc(), out = [], k, st;
+  for (k in kr.stations) {
+    if (!kr.stations.hasOwnProperty(k)) continue;
+    st = kr.stations[k];
+    if (st.ll && st.ll.length === 2) out.push({ k:k, d:distKm(L.lat, L.lon, st.ll[0], st.ll[1]), city:(st.m === '도시대기' || !st.m) });
+  }
+  out.sort(function(a, b) { return a.d - b.d; });
+  return out;
+}
 function pickStation(kr) {
   if (!kr || !kr.stations) return '';
   if (cfg.station && kr.stations[cfg.station]) return cfg.station;
-  var i, nr = kr.near || [];
-  for (i = 0; i < nr.length; i++) if (kr.stations[nr[i].name]) return nr[i].name;
-  for (i = 0; i < DEF_STATIONS.length; i++) if (kr.stations[DEF_STATIONS[i]]) return DEF_STATIONS[i];
+  var list = stationsByDistance(kr), i;
+  for (i = 0; i < list.length; i++) if (list[i].city && list[i].d <= 30 && stFresh(kr.stations[list[i].k])) return list[i].k;
+  var nr = kr.near || [];
+  for (i = 0; i < nr.length; i++) if (stFresh(kr.stations[nr[i].name])) return nr[i].name;
+  for (i = 0; i < DEF_STATIONS.length; i++) if (stFresh(kr.stations[DEF_STATIONS[i]])) return DEF_STATIONS[i];
   return '';
 }
+function stLabel(k, st) { return k + (st && st.s && k.indexOf('(') < 0 ? ' · ' + st.s : '') + (st && st.m && st.m !== '도시대기' ? ' [' + st.m + ']' : ''); }
 function fillStationSelect(kr) {
   var sel = $('station-sel');
   if (!kr || !kr.stations) { sel.innerHTML = '<option value="">(측정값 없음 — 예보 모델 사용 중)</option>'; return; }
-  var names = [], dist = {}, seen = {}, k, i, nr = kr.near || [];
-  for (i = 0; i < nr.length; i++) if (kr.stations[nr[i].name]) { names.push(nr[i].name); dist[nr[i].name] = nr[i].km; seen[nr[i].name] = 1; }
-  var rest = [];
+  var html, i, k, seen = {}, rest = [];
+  var aSave = cfg.station; cfg.station = ''; var auto = pickStation(kr); cfg.station = aSave;
+  html = '<option value=""' + (cfg.station ? '' : ' selected') + '>자동 — 가장 가까운 측정소' + (auto ? ' (지금: ' + auto + ')' : '') + '</option>';
+  var list = stationsByDistance(kr);
+  for (i = 0; i < list.length; i++) {
+    k = list[i].k; seen[k] = 1;
+    html += '<option value="' + k + '"' + (k === cfg.station ? ' selected' : '') + '>' + stLabel(k, kr.stations[k]) + ' — ' + list[i].d.toFixed(1) + 'km</option>';
+  }
   for (k in kr.stations) if (kr.stations.hasOwnProperty(k) && !seen[k]) rest.push(k);
-  rest.sort(); names = names.concat(rest);
-  var html = '<option value=""' + (cfg.station ? '' : ' selected') + '>자동 (' + (kr.base || '인천 만수3동') + '에서 가장 가까운 곳)</option>';
-  for (i = 0; i < names.length; i++) {
-    html += '<option value="' + names[i] + '"' + (names[i] === cfg.station ? ' selected' : '') + '>' + names[i] +
-      (dist[names[i]] !== undefined ? ' (' + dist[names[i]] + 'km)' : '') + '</option>';
+  rest.sort(function(a, b) {
+    var sa = (kr.stations[a].s || '') === '인천' ? '0' : (kr.stations[a].s || 'z'), sb = (kr.stations[b].s || '') === '인천' ? '0' : (kr.stations[b].s || 'z');
+    return sa === sb ? (a < b ? -1 : a > b ? 1 : 0) : (sa < sb ? -1 : 1);
+  });
+  for (i = 0; i < rest.length; i++) {
+    k = rest[i];
+    html += '<option value="' + k + '"' + (k === cfg.station ? ' selected' : '') + '>' + stLabel(k, kr.stations[k]) + '</option>';
   }
   sel.innerHTML = html;
 }
@@ -1103,14 +1186,10 @@ function krApply(d) {
   var name = pickStation(d.kr);
   if (!name) return false;
   var st = d.kr.stations[name];
-  if (!isNum(st.pm10) && !isNum(st.pm25)) return false;
-  /* 측정 시각 "YYYY-MM-DD HH:MM" — 3시간보다 오래되면 쓰지 않음 */
-  var m = /(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})/.exec(st.t || '');
-  if (!m) return false;
-  var when = new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]);
-  if (new Date().getTime() - when.getTime() > 3 * 3600 * 1000) return false;
+  if (!stFresh(st)) return false;
+  var m = /(\d{1,2}):\d{2}$/.exec(st.t || '');
   renderAir(st.pm10, st.pm25);
-  airSet('에어코리아 ' + name + ' · ' + (+m[4]) + '시 측정');
+  airSet('에어코리아 ' + name + (m ? ' · ' + (+m[1]) + '시 측정' : ''));
   return true;
 }
 /* Open-Meteo 모델값 적용 */
@@ -1150,14 +1229,15 @@ function fetchAir() {
   }, function() { relayData = null; tryModel(); });
 }
 function tryModel() {
-  var url = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + cfg.lat + '&longitude=' + cfg.lon +
+  var L = curLoc();
+  var url = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + L.lat + '&longitude=' + L.lon +
     '&hourly=pm10,pm2_5&timezone=Asia%2FSeoul&forecast_days=2';
   airGet(url, function(d) {
     if (!modelApply(d, '예보모델')) relayModel();
   }, relayModel);
 }
 function relayModel() {
-  if (!modelApply(relayData, '예보모델(중계)')) airSet('미세먼지 자료 없음');
+  if (!modelApply(relayData, '예보모델(중계·' + DEF_LOC.name + ')')) airSet('미세먼지 자료 없음');
 }
 function saveStation() {
   cfg.station = $('station-sel').value; saveCfg();
@@ -1219,18 +1299,16 @@ function openSettings()  { $('overlay').className = 'open'; $('panel').scrollTop
 function closeSettings() { $('overlay').className = ''; }
 function saveLocation() {
   var lat = parseFloat($('lat-in').value), lon = parseFloat($('lon-in').value);
-  if (isNaN(lat) || isNaN(lon)) { alert('올바른 숫자를 입력하세요.'); return; }
-  cfg.lat = lat; cfg.lon = lon; saveCfg();
+  if (!validLL(lat, lon)) { alert('올바른 위도·경도를 입력하세요.'); return; }
+  cfg.lat = lat; cfg.lon = lon; cfg.locMode = 'manual'; saveCfg();
   airSet('위치 변경 중...');
-  fetchAir(); closeSettings();
+  renderLocStatus(); fetchAir();
 }
 $('overlay').addEventListener('click', function(e) { if (e.target === this) closeSettings(); });
 
 /* ═══════════════════════════════
    시작
 ═══════════════════════════════ */
-$('lat-in').value = cfg.lat;
-$('lon-in').value = cfg.lon;
 if (cfg.sheetsUrl) $('sheets-url').value = cfg.sheetsUrl;
 applyAmpmState(); updateAlarmBtn();
 buildPeriodGrid(); buildTimetableGrid();
@@ -1239,7 +1317,9 @@ applySecState();
 if (cfg.sheetsUrl) { setSheetMsg('저장된 URL 로딩 중...', '#80a0e0'); fetchSheets(); }
 setInterval(tick, 1000);
 checkAlarm(); setInterval(checkAlarm, 30000);
+renderLocStatus();
 fetchAir(); setInterval(fetchAir, 15 * 60 * 1000);
+setTimeout(function() { locateDevice(false); }, 1500); setInterval(function() { locateDevice(false); }, 6 * 3600 * 1000);
 fetchTimetable(); setInterval(fetchTimetable, 15 * 60 * 1000);
 renderSignal(-1); renderGuide(-1);
 drift(); setInterval(drift, 60 * 1000);

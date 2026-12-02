@@ -75,48 +75,85 @@ try:
 except Exception as e:
     print("Open-Meteo 실패(이전 값 유지):", e)
 
-# 2) 에어코리아
+# 2) 에어코리아 — 전국 측정소 실측값(+ 측정소 좌표). 화면이 기기 위치에서 가장 가까운 측정소를 고름
+SIDO_SHORT = {"서울특별시": "서울", "부산광역시": "부산", "대구광역시": "대구", "인천광역시": "인천",
+              "광주광역시": "광주", "대전광역시": "대전", "울산광역시": "울산", "세종특별자치시": "세종",
+              "경기도": "경기", "강원도": "강원", "강원특별자치도": "강원", "충청북도": "충북", "충청남도": "충남",
+              "전라북도": "전북", "전북특별자치도": "전북", "전라남도": "전남", "경상북도": "경북",
+              "경상남도": "경남", "제주특별자치도": "제주", "제주도": "제주"}
+
+
+def addr_sido(addr):
+    tok = (addr or "").split(" ")[0]
+    return SIDO_SHORT.get(tok, tok[:2])
+
+
 kr = old.get("kr")
 key = os.environ.get("AIRKOREA_KEY", "").strip()
 if not key:
     print("AIRKOREA_KEY 없음 → 에어코리아 건너뜀")
 else:
     skey = urllib.parse.unquote(key)  # Encoding/Decoding 키 어느 쪽을 넣어도 됨
-    try:
-        items = ak_items(AK_PATH, {"serviceKey": skey, "returnType": "json", "numOfRows": "200",
-                                   "pageNo": "1", "sidoName": SIDO, "ver": "1.3"})
-        stations = {}
+    items = None
+    for sido in ("전국", SIDO):
+        try:
+            items = ak_items(AK_PATH, {"serviceKey": skey, "returnType": "json", "numOfRows": "1000",
+                                       "pageNo": "1", "sidoName": sido, "ver": "1.3"})
+            if items:
+                print("측정값 범위:", sido, len(items))
+                break
+        except Exception as e:
+            print("에어코리아 실패(" + sido + "):", e)
+    if items:
+        # 측정소 이름이 시도끼리 겹치면 '이름(시도)'로 구분
+        cnt = {}
         for it in items:
-            name = it.get("stationName")
-            if name:
-                stations[name] = {"t": it.get("dataTime"),
-                                  "pm10": num(it.get("pm10Value")),
-                                  "pm25": num(it.get("pm25Value"))}
-        if any(v["pm10"] is not None or v["pm25"] is not None for v in stations.values()):
-            near = (kr or {}).get("near")
-            try:  # 측정소정보(위치) — 별도 활용신청 필요, 실패해도 무시
-                lst = ak_items(ST_PATH, {"serviceKey": skey, "returnType": "json", "numOfRows": "200",
-                                         "pageNo": "1", "addr": SIDO})
-                cand = []
-                for it in lst:
-                    x, y = num(it.get("dmX")), num(it.get("dmY"))
-                    if x is None or y is None or it.get("stationName") not in stations:
-                        continue
-                    lat, lon = (x, y) if x < 90 else (y, x)
-                    cand.append({"name": it["stationName"], "km": round(km(BASE_LAT, BASE_LON, lat, lon), 1)})
-                cand.sort(key=lambda c: c["km"])
-                if cand:
-                    near = cand[:8]
-                    print("가까운 측정소:", near[:3])
-            except Exception as e:
-                print("측정소정보 실패(가까운 순서 생략):", e)
-            kr = {"sido": SIDO, "base": BASE_NAME, "updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
-                  "stations": stations}
-            if near:
-                kr["near"] = near
-            print("에어코리아 OK:", len(stations), "개 측정소")
-    except Exception as e:
-        print("에어코리아 실패(이전 값 유지):", e)
+            cnt[it.get("stationName")] = cnt.get(it.get("stationName"), 0) + 1
+        stations, by_name = {}, {}
+        for it in items:
+            name, sd = it.get("stationName"), it.get("sidoName") or ""
+            if not name:
+                continue
+            k = name if cnt[name] == 1 else name + "(" + sd + ")"
+            stations[k] = {"t": it.get("dataTime"), "pm10": num(it.get("pm10Value")),
+                           "pm25": num(it.get("pm25Value")), "m": it.get("mangName") or "", "s": sd}
+            by_name.setdefault(name, []).append((k, sd))
+        # 좌표(측정소정보 API — 별도 활용신청). 실패하면 이전 좌표 유지
+        old_st = (kr or {}).get("stations", {})
+        got_ll = False
+        try:
+            lst = ak_items(ST_PATH, {"serviceKey": skey, "returnType": "json", "numOfRows": "1000", "pageNo": "1"})
+            for it in lst:
+                x, y = num(it.get("dmX")), num(it.get("dmY"))
+                cands = by_name.get(it.get("stationName"), [])
+                if x is None or y is None or not cands:
+                    continue
+                lat, lon = (x, y) if x < 90 else (y, x)
+                k = cands[0][0]
+                if len(cands) > 1:
+                    sd = addr_sido(it.get("addr"))
+                    k = next((c[0] for c in cands if c[1] == sd), None)
+                if k:
+                    stations[k]["ll"] = [round(lat, 4), round(lon, 4)]
+                    got_ll = True
+        except Exception as e:
+            print("측정소정보 실패(좌표 없이 진행):", e)
+        if not got_ll:
+            for k, v in stations.items():
+                if "ll" in old_st.get(k, {}):
+                    v["ll"] = old_st[k]["ll"]
+        near = []
+        cand = [(km(BASE_LAT, BASE_LON, v["ll"][0], v["ll"][1]), k) for k, v in stations.items()
+                if "ll" in v and v["m"] in ("도시대기", "")]
+        cand.sort()
+        near = [{"name": k, "km": round(d, 1)} for d, k in cand[:8]]
+        if near:
+            print("만수3동에서 가까운 측정소:", near[:3])
+        kr = {"base": BASE_NAME, "lat": BASE_LAT, "lon": BASE_LON,
+              "updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "stations": stations}
+        if near:
+            kr["near"] = near
+        print("에어코리아 OK:", len(stations), "개 측정소, 좌표", sum(1 for v in stations.values() if "ll" in v), "개")
 
 if kr:
     out["kr"] = kr
