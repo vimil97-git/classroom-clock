@@ -195,6 +195,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 .preview-table td { padding:0.4vw; text-align:center; color:#a09c94; }
 .preview-table td.sci { color:#5aaeff; font-weight:600; }
 .preview-table td.mor { color:#5ad07a; font-weight:600; }
+.preview-table td.eng { color:#ff9ad0; font-weight:600; }
 
 .period-grid { display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap; margin:1vw 0; }
 .period-item { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center;
@@ -210,6 +211,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
   font-weight:500; border:1px solid #333; background:#0e0e0e; color:#777; width:100%; }
 .tt-cell.sci { background:#0d3060; color:#8ac4ff; border-color:#1a5aef; }
 .tt-cell.mor { background:#0c3e18; color:#7ae09a; border-color:#28804a; }
+.tt-cell.eng { background:#3e0c2a; color:#ffb0dc; border-color:#a04078; }
 
 /* ── 알람 오버레이 (inset 대신 top/left/right/bottom) ── */
 #alarm-overlay { display:none; position:fixed; top:0; left:0; right:0; bottom:0; z-index:200;
@@ -375,7 +377,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
   <div class="period-grid" id="period-grid"></div>
 
   <div style="color:#a8a49c; font-size:1.5vw; margin:1.5vw 0 0.8vw;">
-    수동 시간표 <span style="color:#777; font-size:1.2vw;">(탭: 없음→과학→도덕)</span>
+    수동 시간표 <span style="color:#777; font-size:1.2vw;">(탭: 없음→과학→도덕→영어)</span>
   </div>
   <table class="tt-table"><thead><tr>
     <th></th><th>1교시</th><th>2교시</th><th>3교시</th><th>4교시</th><th>5교시</th><th>6교시</th>
@@ -396,7 +398,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-02.9';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-02.10';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -622,7 +624,16 @@ function drawHands(h, m, s) {
 ═══════════════════════════════ */
 var DAY_MAP = {'월':'1','화':'2','수':'3','목':'4','금':'5',
   '월요일':'1','화요일':'2','수요일':'3','목요일':'4','금요일':'5'};
-var ALARM_SUBJ = ['과학','도덕'];
+var ALARM_SUBJ = ['과학','도덕','영어'];
+var ALARM_LEAD = {'과학':5, '도덕':5, '영어':3};            /* 수업 몇 분 전에 알릴지 */
+var ALARM_COL  = {'과학':'#5aaeff', '도덕':'#5ad07a', '영어':'#ff9ad0'};
+var ALARM_CLS  = {'과학':'sci', '도덕':'mor', '영어':'eng'};
+function alarmSubj(cell) {
+  cell = '' + (cell || '');
+  for (var i = 0; i < ALARM_SUBJ.length; i++) if (cell.indexOf(ALARM_SUBJ[i]) !== -1) return ALARM_SUBJ[i];
+  return '';
+}
+function subjCls(cell) { var a = alarmSubj(cell); return a ? ' class="' + ALARM_CLS[a] + '"' : ''; }
 
 function parseSheetsCsv(raw) {
   var lines = raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
@@ -714,8 +725,7 @@ function renderSheetPreview(result) {
     html += '<tr><th>' + pr.day + '</th>';
     for (c = 0; c < pr.subjs.length; c++) {
       var subj = pr.subjs[c] || '';
-      var cls = subj.indexOf('과학') !== -1 ? ' class="sci"' : subj.indexOf('도덕') !== -1 ? ' class="mor"' : '';
-      html += '<td' + cls + '>' + subj + '</td>';
+      html += '<td' + subjCls(subj) + '>' + subj + '</td>';
     }
     html += '</tr>';
   }
@@ -732,8 +742,8 @@ setInterval(function() { if (cfg.sheetsUrl) fetchSheets(); }, 30 * 60 * 1000);
 /* ═══════════════════════════════
    수동 교시 그리드 + 시간표
 ═══════════════════════════════ */
-var SUBJ_CYCLE = ['','과학','도덕'];
-var SUBJ_CLS   = {'':'','과학':'sci','도덕':'mor'};
+var SUBJ_CYCLE = ['','과학','도덕','영어'];
+var SUBJ_CLS   = {'':'','과학':'sci','도덕':'mor','영어':'eng'};
 var DAY_KEYS   = ['1','2','3','4','5'];
 var DAY_LBL    = ['월','화','수','목','금'];
 
@@ -851,7 +861,7 @@ function alarmSchedule(dk) {
     var a = autoTT.days[dk], out = [];
     for (var i = 0; i < 6; i++) {
       var cell = '' + (a[i] || '');
-      out.push(cell.indexOf('과학') !== -1 ? '과학' : cell.indexOf('도덕') !== -1 ? '도덕' : '');
+      out.push(alarmSubj(cell));
     }
     return out;
   }
@@ -865,10 +875,10 @@ function updateNextAlarm() {
     var schedule = alarmSchedule(''+dow), best = null;
     for (var i = 0; i < 6; i++) {
       var subj = schedule[i];
-      if (subj !== '과학' && subj !== '도덕') continue;
+      if (!ALARM_LEAD[subj]) continue;
       var t = (cfg.periods[i] || '').split(':');
       if (t.length < 2 || !t[0] || !t[1]) continue;
-      var diff = parseInt(t[0], 10) * 60 + parseInt(t[1], 10) - 5 - (now.getHours() * 60 + now.getMinutes());
+      var diff = parseInt(t[0], 10) * 60 + parseInt(t[1], 10) - ALARM_LEAD[subj] - (now.getHours() * 60 + now.getMinutes());
       if (diff < 0) continue;
       if (!best || diff < best.diff) best = { diff:diff, subject:subj, period:i+1 };
     }
@@ -891,29 +901,39 @@ function checkAlarm() {
   var dk = '' + dow, schedule = alarmSchedule(dk), dateStr = now.toDateString();
   for (var i = 0; i < 6; i++) {
     var subj = schedule[i];
-    if (subj !== '과학' && subj !== '도덕') continue;
+    if (!ALARM_LEAD[subj]) continue;
     var t = (cfg.periods[i] || '').split(':');
     if (t.length < 2 || !t[0] || !t[1]) continue;
-    var cm = parseInt(t[1], 10) - 5, ch = parseInt(t[0], 10);
-    if (cm < 0) { ch--; cm += 60; }
+    var at = parseInt(t[0], 10) * 60 + parseInt(t[1], 10) - ALARM_LEAD[subj];
     var key = dateStr + '-' + dk + '-' + i;
     if (firedAlarms[key]) continue;
-    if (now.getHours() === ch && now.getMinutes() === cm) { firedAlarms[key] = true; showAlarm(subj, i+1); }
+    if (now.getHours() * 60 + now.getMinutes() === at) { firedAlarms[key] = true; showAlarm(subj, i+1); }
   }
 }
+/* 알람 화면: 확인을 누르지 않으면 소리는 10초마다 3분 동안, 화면은 5분 뒤 저절로 닫힘 */
+var alarmBeepTimer = null, alarmCloseTimer = null;
 function showAlarm(subj, period) {
+  clearAlarmTimers();
   $('alarm-period-lbl').textContent  = period + '교시';
   $('alarm-subject-lbl').textContent = subj;
-  $('alarm-subject-lbl').style.color = subj === '과학' ? '#5aaeff' : '#5ad07a';
+  $('alarm-subject-lbl').style.color = ALARM_COL[subj] || '#5aaeff';
+  $('alarm-sub-lbl').textContent = (ALARM_LEAD[subj] || 5) + '분 후 수업 시작';
   $('alarm-overlay').className = 'show';
   playBeep();
-  var cnt = 0, rpt = setInterval(function() {
-    cnt++;
-    if (cnt < 3 && $('alarm-overlay').className === 'show') playBeep();
-    else clearInterval(rpt);
+  var started = new Date().getTime();
+  alarmBeepTimer = setInterval(function() {
+    if ($('alarm-overlay').className !== 'show' || new Date().getTime() - started >= 3 * 60 * 1000 - 500) {
+      clearInterval(alarmBeepTimer); alarmBeepTimer = null; return;
+    }
+    playBeep();
   }, 10000);
+  alarmCloseTimer = setTimeout(dismissAlarm, 5 * 60 * 1000);
 }
-function dismissAlarm() { $('alarm-overlay').className = ''; }
+function clearAlarmTimers() {
+  if (alarmBeepTimer) { clearInterval(alarmBeepTimer); alarmBeepTimer = null; }
+  if (alarmCloseTimer) { clearTimeout(alarmCloseTimer); alarmCloseTimer = null; }
+}
+function dismissAlarm() { clearAlarmTimers(); $('alarm-overlay').className = ''; }
 
 /* ═══════════════════════════════
    자동 시간표 — 교실 PC가 엑셀에서 뽑아 올린 timetable.json
@@ -945,7 +965,7 @@ function renderAutoPreview() {
     box.innerHTML = '';
     return;
   }
-  msg.textContent = autoTT.week + '주 ' + (autoTT.title || '') + ' · 올린 시각 ' + (ttDoc.updated || '') + ' — 과학·도덕 5분 전에 알림';
+  msg.textContent = autoTT.week + '주 ' + (autoTT.title || '') + ' · 올린 시각 ' + (ttDoc.updated || '') + ' — 과학·도덕 5분 전, 영어 3분 전에 알림';
   var html = '<table class="preview-table"><thead><tr><th></th>', c, r;
   for (c = 0; c < 6; c++) html += '<th>' + (c + 1) + '교시<br><span style="color:#777;font-size:1.2vw;">' + (cfg.periods[c] || '') + '</span></th>';
   html += '</tr></thead><tbody>';
@@ -954,8 +974,7 @@ function renderAutoPreview() {
     html += '<tr><th>' + DAY_LBL[r] + '</th>';
     for (c = 0; c < 6; c++) {
       var subj = '' + (a[c] || '');
-      var cls = subj.indexOf('과학') !== -1 ? ' class="sci"' : subj.indexOf('도덕') !== -1 ? ' class="mor"' : '';
-      html += '<td' + cls + '>' + subj.replace(/</g, '&lt;') + '</td>';
+      html += '<td' + subjCls(subj) + '>' + subj.replace(/</g, '&lt;') + '</td>';
     }
     html += '</tr>';
   }
