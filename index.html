@@ -377,7 +377,7 @@ body.m-date .guide-text { font-size:2.8vw; }
   <div id="sheets-box">
     <div class="note" style="margin-bottom:1.2vw;">
       Google Sheets에서 <span style="color:#8ab0e0;">파일 → 공유 → 웹에 게시</span>로 CSV URL을 발급하세요.<br>
-      형식: 1행=<span style="color:#8ac4ff;">교시,09:00,09:50,10:50,11:40,13:30,14:20</span><br>
+      형식: 1행=<span style="color:#8ac4ff;">교시,09:00,09:50,10:40,11:30,12:50,13:40</span><br>
       2~6행: <span style="color:#bbb;">월,국어,수학,과학,도덕,체육,미술</span>
     </div>
     <div class="hrow">
@@ -418,7 +418,8 @@ body.m-date .guide-text { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var DEF_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20'];
+var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
+var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
   '3':['','','','','',''],'4':['','','','','',''],'5':['','','','','','']};
 var DEF_STATIONS = ['만수동','구월동']; /* 가까운 측정소 정보(kr.near)가 없을 때 이 순서로 찾음 */
@@ -437,7 +438,7 @@ var cfg = {
     var s = localStorage.getItem('clk_cfg4');
     if (s) { var p = JSON.parse(s); for (var k in p) cfg[k] = p[k]; }
   } catch(e) {}
-  if (!Array.isArray(cfg.periods) || cfg.periods.length < 6) cfg.periods = DEF_PERIODS.slice();
+  if (!Array.isArray(cfg.periods) || cfg.periods.length < 6 || cfg.periods.join(',') === OLD_PERIODS.join(',')) cfg.periods = DEF_PERIODS.slice();
   if (!cfg.schedule || typeof cfg.schedule !== 'object') cfg.schedule = JSON.parse(JSON.stringify(DEF_SCHEDULE));
   for (var di = 1; di <= 5; di++) {
     if (!Array.isArray(cfg.schedule[''+di]) || cfg.schedule[''+di].length < 6) cfg.schedule[''+di] = ['','','','','',''];
