@@ -299,7 +299,7 @@ body.m-date .guide-text { font-size:2.8vw; }
   <svg id="an-face" xmlns="http://www.w3.org/2000/svg"></svg>
   <div id="an-top">
     <div id="an-year">2026</div>
-    <div id="an-date">12월 2일 <span class="dow">수요일</span></div>
+    <div id="an-date">12월 2일 <span class="dow">수</span></div>
     <div id="an-next"></div>
   </div>
   <div id="an-bottom">
@@ -511,14 +511,14 @@ function tick() {
     if (curMode === 'date') {
       $('d-year').textContent = y + '년';
       $('d-md').textContent   = mo + '월 ' + d + '일';
-      $('d-dow').textContent  = ' ' + DAYS[dw] + '요일';
+      $('d-dow').textContent  = ' ' + DAYS[dw];
     } else {
       $('d-year').textContent = y + '.';
       $('d-md').textContent   = ' ' + mo + '. ' + d + '.';
       $('d-dow').textContent  = ' ' + DAYS[dw];
     }
     $('an-year').textContent = y + '년';
-    $('an-date').innerHTML = mo + '월 ' + d + '일 <span class="dow">' + DAYS[dw] + '요일</span>';
+    $('an-date').innerHTML = mo + '월 ' + d + '일 <span class="dow">' + DAYS[dw] + '</span>';
     fitSoon();
   }
   var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
