@@ -51,6 +51,13 @@ def ak_items(path, params):
     raise RuntimeError(last)
 
 
+def fnum(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
 def num(v):
     try:
         return round(float(v), 1)
@@ -124,7 +131,7 @@ else:
         try:
             lst = ak_items(ST_PATH, {"serviceKey": skey, "returnType": "json", "numOfRows": "1000", "pageNo": "1"})
             for it in lst:
-                x, y = num(it.get("dmX")), num(it.get("dmY"))
+                x, y = fnum(it.get("dmX")), fnum(it.get("dmY"))  # 좌표는 반올림하지 않음
                 cands = by_name.get(it.get("stationName"), [])
                 if x is None or y is None or not cands:
                     continue
