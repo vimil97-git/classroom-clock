@@ -334,7 +334,7 @@ body.m-date .guide-text { font-size:2.8vw; }
 <!-- 설정 오버레이 -->
 <div id="overlay">
 <div id="panel">
-  <h2>설정</h2>
+  <h2>설정 <span id="ver-lbl" style="color:#777; font-size:1.3vw; font-weight:400; letter-spacing:0;"></span></h2>
 
   <div class="prow" style="display:block;">
     <div class="plabel">화면 모드<small>주소 끝에 ?mode=digital / date / analog 를 붙여도 됩니다</small></div>
@@ -418,6 +418,7 @@ body.m-date .guide-text { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
+var APP_VERSION = '2026-12-02.5';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -1164,6 +1165,31 @@ function drift() {
 }
 
 /* ═══════════════════════════════
+   새 버전 자동 반영 — 10분마다 저장소의 index.html 버전을 확인.
+   새로 고치면 소리를 다시 깨워야(화면 터치) 하므로, 수업 시간(08~15시)에 이미
+   소리가 켜져 있으면 미뤘다가 그 외 시간에 새로 고침.
+═══════════════════════════════ */
+var pendingUpdate = false;
+function checkUpdate() {
+  var xhr = new XMLHttpRequest();
+  try { xhr.open('GET', 'index.html?v=' + new Date().getTime(), true); } catch(e) { return; }
+  xhr.onreadystatechange = function() {
+    if (xhr.readyState !== 4 || xhr.status !== 200) return;
+    var m = /var APP_VERSION = '([^']+)'/.exec(xhr.responseText || '');
+    if (m && m[1] !== APP_VERSION) pendingUpdate = true;
+    tryReload();
+  };
+  xhr.send();
+}
+function tryReload() {
+  if (!pendingUpdate) return;
+  if ($('overlay').className === 'open' || $('alarm-overlay').className === 'show') return;
+  var h = new Date().getHours();
+  if (audioUnlocked && alarmActive && h >= 8 && h < 15) return;
+  location.reload();
+}
+
+/* ═══════════════════════════════
    설정 패널
 ═══════════════════════════════ */
 function resetStorage() {
@@ -1198,6 +1224,8 @@ checkAlarm(); setInterval(checkAlarm, 30000);
 fetchAir(); setInterval(fetchAir, 15 * 60 * 1000);
 fetchTimetable(); setInterval(fetchTimetable, 15 * 60 * 1000);
 drift(); setInterval(drift, 60 * 1000);
+$('ver-lbl').textContent = 'v' + APP_VERSION;
+setTimeout(checkUpdate, 60 * 1000); setInterval(checkUpdate, 10 * 60 * 1000);
 var rsTimer = null;
 window.addEventListener('resize', function() {
   clearTimeout(rsTimer);
