@@ -3,6 +3,8 @@
 #  - 이 폴더의 상위 폴더에서 '시간표 작성용(...) week NN.xlsx' 중 최근 2개 주를 읽음
 #  - 시트 '1. ...'(주안 작성용)의 CD8:CI14 = 우리 반 시간표, BI5 = 주 날짜
 #  - 바뀐 주만 GitHub 저장소의 timetable.json에 올림 → 화면이 자동으로 읽음
+#  - 같은 실행에서 1시간에 한 번(매시 25분 이후) GitHub에 '미세먼지 데이터 갱신' 실행을 요청
+#    (GitHub 예약 실행이 자주 빠지므로 교실 PC가 대신 깨움. 토큰에 Actions 읽기·쓰기 권한 필요)
 #  실행:  -Setup  처음 설정(토큰 저장 + 30분마다 자동 실행 등록)
 #         (없음)  지금 한 번 보내기
 #  Windows PowerShell 5.1 기준
@@ -24,6 +26,7 @@ $TaskName  = 'ClassroomClock-Timetable'
 $DataDir   = Join-Path $env:LOCALAPPDATA 'classroom-clock'
 $TokenFile = Join-Path $DataDir 'token.dat'
 $LogFile   = Join-Path $DataDir 'log.txt'
+$AirFile   = Join-Path $DataDir 'air-last.txt'   # 마지막으로 미세먼지 갱신을 요청한 시각
 if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir | Out-Null }
 
 function Log([string]$msg) {
@@ -181,6 +184,24 @@ function Send-Timetable {
   Log ('올렸습니다: ' + ($changed -join ', '))
 }
 
+# ---------- 미세먼지 갱신 요청 (1시간에 한 번) ----------
+function Request-AirUpdate([switch]$Force) {
+  $now = Get-Date
+  if (-not $Force) {
+    if ($now.Minute -lt 25) { return }   # 에어코리아 정시 자료가 보통 15~25분 뒤에 나오므로 25분 이후에만
+    if (Test-Path $AirFile) {
+      $last = [datetime]::MinValue
+      if ([datetime]::TryParse((Get-Content -LiteralPath $AirFile -Raw).Trim(), [ref]$last)) {
+        if (($now - $last).TotalMinutes -lt 45) { return }
+      }
+    }
+  }
+  if (-not $script:Token) { $script:Token = Get-Token }
+  $null = Gh 'POST' "https://api.github.com/repos/$Repo/actions/workflows/air.yml/dispatches" @{ ref = 'main' }
+  Set-Content -LiteralPath $AirFile -Value ($now.ToString('yyyy-MM-dd HH:mm:ss'))
+  Log '미세먼지 갱신을 요청했습니다.'
+}
+
 function Register-Task {
   $vbs = Join-Path $PSScriptRoot 'run-hidden.vbs'
   $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('"' + $vbs + '"')
@@ -192,10 +213,16 @@ function Register-Task {
   Log ("자동 실행 등록: 작업 스케줄러 '" + $TaskName + "' (매일 07:30~18:30, 30분마다, 바뀐 경우에만 올림)")
 }
 
+$failed = $false
 try {
   if ($Setup) { Save-Token; Send-Timetable; Register-Task; Log '설정 완료.' }
   else { Send-Timetable }
 } catch {
-  Log ('오류: ' + $_.Exception.Message)
-  if ($Quiet) { exit 1 } else { throw }
+  Log ('시간표 오류: ' + $_.Exception.Message); $failed = $true
 }
+try {
+  if ($Quiet) { Request-AirUpdate } else { Request-AirUpdate -Force }   # 직접 실행(bat)하면 바로 요청
+} catch {
+  Log ('미세먼지 갱신 요청 오류: ' + $_.Exception.Message + ' (토큰에 Actions 읽기·쓰기 권한이 있는지 확인)'); $failed = $true
+}
+if ($failed -and $Quiet) { exit 1 }
