@@ -369,7 +369,11 @@ body.m-date .guide-text { font-size:2.8vw; }
     </div>
   </div>
 
-  <div class="s-title">Google Sheets 시간표 연동</div>
+  <div class="s-title">자동 시간표 (교실 PC에서 보냄)</div>
+  <div class="note" id="auto-tt-msg">불러오는 중...</div>
+  <div id="auto-tt-preview" style="margin-top:1vw; overflow-x:auto;"></div>
+
+  <div class="s-title">Google Sheets 시간표 연동 (자동 시간표가 없을 때)</div>
   <div id="sheets-box">
     <div class="note" style="margin-bottom:1.2vw;">
       Google Sheets에서 <span style="color:#8ab0e0;">파일 → 공유 → 웹에 게시</span>로 CSV URL을 발급하세요.<br>
@@ -389,7 +393,7 @@ body.m-date .guide-text { font-size:2.8vw; }
     <div class="note grow" style="text-align:right;" id="last-fetch-lbl"></div>
   </div>
 
-  <div class="s-title">수동 교시 시간 (시트 미연결 시)</div>
+  <div class="s-title">교시 시작 시각 · 수동 시간표 (자동·시트가 없을 때)</div>
   <div class="period-grid" id="period-grid"></div>
 
   <div style="color:#a8a49c; font-size:1.5vw; margin:1.5vw 0 0.8vw;">
@@ -703,7 +707,7 @@ function fetchSheets() {
       buildPeriodGrid(); buildTimetableGrid(); renderSheetPreview(result);
       setSheetMsg('✓ 불러오기 성공', '#40c060');
       var n = new Date();
-      $('sheet-status').textContent = '시트 연결됨 · ' + n.getHours() + ':' + pad(n.getMinutes()) + ' 갱신';
+      sheetLabel = '시트 연결됨 · ' + n.getHours() + ':' + pad(n.getMinutes()) + ' 갱신'; setTTStatus();
       $('last-fetch-lbl').textContent = cfg.sheetsLastFetch;
       updateNextAlarm();
     } else {
@@ -739,7 +743,7 @@ function renderSheetPreview(result) {
 function clearSheets() {
   cfg.sheetsUrl = ''; cfg.sheetsLastFetch = '';
   $('sheets-url').value = ''; $('sheets-preview').innerHTML = '';
-  $('sheet-status').textContent = '시트 미연결';
+  sheetLabel = '시트 미연결'; setTTStatus();
   setSheetMsg('', ''); saveCfg();
 }
 setInterval(function() { if (cfg.sheetsUrl) fetchSheets(); }, 30 * 60 * 1000);
@@ -836,12 +840,25 @@ function beepOne(f, s, d) {
 function testAlarm() { if (!alarmActive) activateAlarm(); closeSettings(); showAlarm('과학', 3); }
 
 var firedAlarms = {};
+
+/* 이번 주 알람 시간표: 자동 시간표(timetable.json) → 없으면 시트/수동 */
+function alarmSchedule(dk) {
+  if (autoTT && autoTT.days && autoTT.days[dk]) {
+    var a = autoTT.days[dk], out = [];
+    for (var i = 0; i < 6; i++) {
+      var cell = '' + (a[i] || '');
+      out.push(cell.indexOf('과학') !== -1 ? '과학' : cell.indexOf('도덕') !== -1 ? '도덕' : '');
+    }
+    return out;
+  }
+  return cfg.schedule[dk] || [];
+}
 function updateNextAlarm() {
   var now = new Date(), dow = now.getDay();
   var txt = '', soon = false;
   if (dow < 1 || dow > 5) txt = '오늘은 수업 없음';
   else {
-    var schedule = cfg.schedule[''+dow] || [], best = null;
+    var schedule = alarmSchedule(''+dow), best = null;
     for (var i = 0; i < 6; i++) {
       var subj = schedule[i];
       if (subj !== '과학' && subj !== '도덕') continue;
@@ -866,7 +883,8 @@ function checkAlarm() {
   if (!alarmActive) return;
   var now = new Date(), dow = now.getDay();
   if (dow < 1 || dow > 5) return;
-  var dk = '' + dow, schedule = cfg.schedule[dk] || [], dateStr = now.toDateString();
+  if (ttDoc && mondayKey(now) !== ttKeyApplied) applyTimetable(ttDoc);
+  var dk = '' + dow, schedule = alarmSchedule(dk), dateStr = now.toDateString();
   for (var i = 0; i < 6; i++) {
     var subj = schedule[i];
     if (subj !== '과학' && subj !== '도덕') continue;
@@ -892,6 +910,58 @@ function showAlarm(subj, period) {
   }, 10000);
 }
 function dismissAlarm() { $('alarm-overlay').className = ''; }
+
+/* ═══════════════════════════════
+   자동 시간표 — 교실 PC가 엑셀에서 뽑아 올린 timetable.json
+   { updated, weeks: { "월요일 날짜": { week, title, days:{ "1":[6교시], ... "5":[...] } } } }
+═══════════════════════════════ */
+var ttDoc = null, autoTT = null, ttKeyApplied = '', sheetLabel = '시트 미연결';
+function mondayKey(d) {
+  var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
+}
+function setTTStatus() {
+  $('sheet-status').textContent = autoTT ? ('시간표 ' + autoTT.week + '주 자동' + (ttDoc && ttDoc.updated ? ' · ' + ttDoc.updated.substr(5).replace('-', '/') : '')) : sheetLabel;
+}
+function applyTimetable(d) {
+  ttDoc = d;
+  var k = mondayKey(new Date());
+  ttKeyApplied = k;
+  var w = d && d.weeks ? d.weeks[k] : null;
+  autoTT = (w && w.days) ? w : null;
+  setTTStatus();
+  renderAutoPreview();
+  updateNextAlarm();
+}
+function renderAutoPreview() {
+  var msg = $('auto-tt-msg'), box = $('auto-tt-preview');
+  if (!autoTT) {
+    msg.textContent = ttDoc ? '이번 주 자동 시간표가 아직 없습니다. 아래 시트·수동 시간표를 씁니다.' : '자동 시간표 파일이 없습니다. 아래 시트·수동 시간표를 씁니다.';
+    box.innerHTML = '';
+    return;
+  }
+  msg.textContent = autoTT.week + '주 ' + (autoTT.title || '') + ' · 올린 시각 ' + (ttDoc.updated || '') + ' — 과학·도덕 5분 전에 알림';
+  var html = '<table class="preview-table"><thead><tr><th></th>', c, r;
+  for (c = 0; c < 6; c++) html += '<th>' + (c + 1) + '교시<br><span style="color:#777;font-size:1.2vw;">' + (cfg.periods[c] || '') + '</span></th>';
+  html += '</tr></thead><tbody>';
+  for (r = 0; r < 5; r++) {
+    var a = autoTT.days['' + (r + 1)] || [];
+    html += '<tr><th>' + DAY_LBL[r] + '</th>';
+    for (c = 0; c < 6; c++) {
+      var subj = '' + (a[c] || '');
+      var cls = subj.indexOf('과학') !== -1 ? ' class="sci"' : subj.indexOf('도덕') !== -1 ? ' class="mor"' : '';
+      html += '<td' + cls + '>' + subj.replace(/</g, '&lt;') + '</td>';
+    }
+    html += '</tr>';
+  }
+  box.innerHTML = html + '</tbody></table>';
+}
+function fetchTimetable() {
+  airGet('timetable.json?t=' + Math.floor(new Date().getTime() / 300000), function(d) {
+    applyTimetable(d && d.weeks ? d : null);
+  }, function() { applyTimetable(null); });
+}
 
 /* ═══════════════════════════════
    미세먼지
@@ -1102,6 +1172,7 @@ if (cfg.sheetsUrl) { setSheetMsg('저장된 URL 로딩 중...', '#80a0e0'); fetc
 setInterval(tick, 1000);
 checkAlarm(); setInterval(checkAlarm, 30000);
 fetchAir(); setInterval(fetchAir, 15 * 60 * 1000);
+fetchTimetable(); setInterval(fetchTimetable, 15 * 60 * 1000);
 drift(); setInterval(drift, 60 * 1000);
 var rsTimer = null;
 window.addEventListener('resize', function() {
