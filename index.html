@@ -402,7 +402,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-03.1';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-03.2';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -646,6 +646,7 @@ function alarmSubj(cell) {
 /* 매일(평일) 정해진 시각 알림 — beeps: 10초 간격 횟수, closeSec: 화면이 저절로 닫히는 시간(초) */
 var FIXED_ALARMS = [
   { at:'08:40', title:'등교시각', color:'#ffd166', beeps:3, closeSec:30 },
+  { at:'12:45', title:'수업 준비', color:'#7ee0c8', beeps:3, closeSec:30 },
   { at:'16:20', title:'정리', color:'#c9b6ff', beeps:1, closeSec:30 }
 ];
 function hmMin(hm) { var t = ('' + hm).split(':'); return parseInt(t[0], 10) * 60 + parseInt(t[1], 10); }
@@ -935,6 +936,7 @@ function checkAlarm() {
     if (firedAlarms[fkey]) continue;
     if (now.getHours() * 60 + now.getMinutes() === hmMin(fa.at)) {
       firedAlarms[fkey] = true;
+      if ($('alarm-overlay').className === 'show') continue;   /* 같은 시각 수업 알림(예: 수 5교시 도덕)이 떠 있으면 그쪽 우선 */
       showAlarmBox(fa.at, fa.title, '', fa.color, fa.beeps, fa.closeSec);
     }
   }
