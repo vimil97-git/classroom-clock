@@ -111,6 +111,13 @@ function Get-Week($file, [int]$num) {
   $start = (Get-Date -Year $now.Year -Month ([int]$m.Groups[1].Value) -Day ([int]$m.Groups[2].Value)).Date
   if (($start - $now).TotalDays -gt 180) { $start = $start.AddYears(-1) }
   elseif (($start - $now).TotalDays -lt -180) { $start = $start.AddYears(1) }
+  # 새 주 파일을 복사해 만들고 날짜 칸(BI5)을 아직 안 고친 경우: '(NN주)'가 파일의 week 번호와 다르면 그 차이만큼 날짜를 옮김
+  $tw = [regex]::Match($title, '\((\d+)')
+  if ($tw.Success -and [int]$tw.Groups[1].Value -ne $num) {
+    $diff = $num - [int]$tw.Groups[1].Value
+    $start = $start.AddDays(7 * $diff)
+    Log ("주의: " + $file.Name + " 의 날짜 칸이 " + $tw.Groups[1].Value + "주로 되어 있어 week 번호(" + $num + ") 기준으로 " + (7 * $diff) + "일 옮겨 계산했습니다.")
+  }
   $monday = $start.AddDays(-((([int]$start.DayOfWeek) + 6) % 7))
   $days = [ordered]@{}
   for ($d = 0; $d -lt 5; $d++) {
