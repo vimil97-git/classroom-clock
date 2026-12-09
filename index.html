@@ -320,6 +320,10 @@ body.m-date .guide-text.two { font-size:2.8vw; }
     </div>
   </div>
   <div class="prow">
+    <div class="plabel">수업 시간에는 날짜·미세먼지로<small>디지털·아날로그 시계 모드일 때 평일 1~6교시 수업 시간(교시 시작부터 40분)에만 날짜·미세먼지 화면으로 바뀌고, 쉬는 시간·점심·방과 후에는 고른 시계로 돌아옵니다.</small></div>
+    <button class="tog" id="classdate-tog" onclick="toggleClassDate()">꺼짐</button>
+  </div>
+  <div class="prow">
     <div class="plabel">초 표시<small>디지털 시계의 .초 (아날로그는 초침 없음)</small></div>
     <button class="tog on" id="sec-tog" onclick="toggleSec()">켜짐</button>
   </div>
@@ -402,7 +406,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-03.2';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-09.2';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -413,7 +417,7 @@ var MODES = ['digital','date','analog'];
 
 var cfg = {
   showSec:true, useKorean:true, lat:37.4551, lon:126.7321,
-  mode:'digital', station:'', alarmOn:true, autoUpdate:true, locMode:'auto', devLoc:null, devDenied:false,
+  mode:'digital', station:'', alarmOn:true, autoUpdate:true, classDate:false, locMode:'auto', devLoc:null, devDenied:false,
   periods: DEF_PERIODS.slice(),
   schedule: JSON.parse(JSON.stringify(DEF_SCHEDULE)),
   sheetsUrl: '', sheetsLastFetch: ''
@@ -474,12 +478,40 @@ function fitSoon() {
 /* ═══════════════════════════════
    화면 모드
 ═══════════════════════════════ */
+/* chosenMode = 사용자가 고른 모드, curMode = 지금 화면에 보이는 모드 */
+var chosenMode = curMode;
 function setMode(m, save) {
   if (MODES.indexOf(m) < 0) m = 'digital';
-  curMode = m;
+  chosenMode = m;
   if (save) { cfg.mode = m; saveCfg(); }
-  document.body.className = 'm-' + m;
   for (var i = 0; i < MODES.length; i++) $('mode-' + MODES[i]).className = 'tog grow' + (MODES[i] === m ? ' on' : '');
+  showMode(displayMode(new Date()));
+}
+var CLASS_LEN = 40;   /* 교시 길이(분) */
+function inClass(now) {
+  var dw = now.getDay();
+  if (dw < 1 || dw > 5) return false;
+  var t = now.getHours() * 60 + now.getMinutes();
+  for (var i = 0; i < 6; i++) {
+    var p = ('' + (cfg.periods[i] || '')).split(':');
+    if (p.length < 2) continue;
+    var st = parseInt(p[0], 10) * 60 + parseInt(p[1], 10);
+    if (t >= st && t < st + CLASS_LEN) return true;
+  }
+  return false;
+}
+function displayMode(now) {
+  if (cfg.classDate && chosenMode !== 'date' && inClass(now)) return 'date';
+  return chosenMode;
+}
+function applyClassDateState() {
+  var b = $('classdate-tog'), on = !!cfg.classDate;
+  b.textContent = on ? '켜짐' : '꺼짐'; b.className = on ? 'tog on' : 'tog';
+}
+function toggleClassDate() { cfg.classDate = !cfg.classDate; saveCfg(); applyClassDateState(); showMode(displayMode(new Date())); }
+function showMode(m) {
+  curMode = m;
+  document.body.className = 'm-' + m;
   lastDateKey = '';
   if (m === 'analog') buildFace();
   tick();
@@ -501,6 +533,8 @@ function tick() {
     setTimeout(function() { fetchAir(); fetchTimetable(); checkAlarm(); }, 500);
   }
   lastTickMs = nowMs;
+  var want = displayMode(now);
+  if (want !== curMode) { showMode(want); return; }
   var y = now.getFullYear(), mo = now.getMonth()+1, d = now.getDate(), dw = now.getDay();
   var dateKey = curMode + y + '-' + mo + '-' + d;
   if (dateKey !== lastDateKey) {
@@ -1373,6 +1407,7 @@ if (cfg.sheetsUrl) $('sheets-url').value = cfg.sheetsUrl;
 applyAmpmState(); updateAlarmBtn();
 buildPeriodGrid(); buildTimetableGrid();
 setMode(curMode, false);
+applyClassDateState();
 applySecState();
 if (cfg.sheetsUrl) { setSheetMsg('저장된 URL 로딩 중...', '#80a0e0'); fetchSheets(); }
 setInterval(tick, 1000);
