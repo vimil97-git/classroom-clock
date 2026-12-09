@@ -320,10 +320,6 @@ body.m-date .guide-text.two { font-size:2.8vw; }
     </div>
   </div>
   <div class="prow">
-    <div class="plabel">시간대별 모드 자동 전환<small id="sched-note"></small></div>
-    <button class="tog on" id="automode-tog" onclick="toggleAutoMode()">켜짐</button>
-  </div>
-  <div class="prow">
     <div class="plabel">초 표시<small>디지털 시계의 .초 (아날로그는 초침 없음)</small></div>
     <button class="tog on" id="sec-tog" onclick="toggleSec()">켜짐</button>
   </div>
@@ -406,7 +402,7 @@ body.m-date .guide-text.two { font-size:2.8vw; }
 /* ═══════════════════════════════
    설정  (ES5만 사용 — 아이패드2 사파리 9)
 ═══════════════════════════════ */
-var APP_VERSION = '2026-12-09.1';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
+var APP_VERSION = '2026-12-03.2';   /* 고칠 때마다 바꿈 → 켜 둔 기기가 새 버전을 알아채고 새로 고침 */
 var DEF_PERIODS  = ['09:00','09:50','10:40','11:30','12:50','13:40']; /* 교시 시작 (끝: 09:40 10:30 11:20 12:10 13:30 14:20) */
 var OLD_PERIODS  = ['09:00','09:50','10:50','11:40','13:30','14:20']; /* 예전 기본값 — 저장돼 있으면 새 기본값으로 바꿈 */
 var DEF_SCHEDULE = {'1':['','','','','',''],'2':['','','','','',''],
@@ -417,7 +413,7 @@ var MODES = ['digital','date','analog'];
 
 var cfg = {
   showSec:true, useKorean:true, lat:37.4551, lon:126.7321,
-  mode:'digital', station:'', alarmOn:true, autoUpdate:true, autoMode:true, locMode:'auto', devLoc:null, devDenied:false,
+  mode:'digital', station:'', alarmOn:true, autoUpdate:true, locMode:'auto', devLoc:null, devDenied:false,
   periods: DEF_PERIODS.slice(),
   schedule: JSON.parse(JSON.stringify(DEF_SCHEDULE)),
   sheetsUrl: '', sheetsLastFetch: ''
@@ -497,43 +493,6 @@ function setMode(m, save) {
 var DAYS = ['일','월','화','수','목','금','토'];
 var lastDateKey = '';
 
-/* ═══════════════════════════════
-   시간대별 모드 자동 전환 — 기본(첫 시각 전·마지막 시각 이후 포함 그 사이 빈 때)은 디지털 시계.
-   정해진 시각이 되면 그 모드로 바뀜. 중간에 직접 모드를 바꾸면 다음 전환 시각까지 유지.
-═══════════════════════════════ */
-var MODE_BASE = 'digital';
-var MODE_SCHEDULE = [
-  { at:'09:00', mode:'date' },
-  { at:'12:05', mode:'digital' },
-  { at:'12:50', mode:'date' },
-  { at:'14:20', mode:'digital' }
-];
-var MODE_LBL = { digital:'디지털 시계', date:'날짜·미세먼지', analog:'아날로그 시계' };
-var lastSlot = null, lastModeMinute = -1;
-function modeSlot(now) {
-  var t = now.getHours() * 60 + now.getMinutes(), slot = -1;
-  for (var i = 0; i < MODE_SCHEDULE.length; i++) if (t >= hmMin(MODE_SCHEDULE[i].at)) slot = i;
-  return slot;
-}
-function applyModeSchedule(force) {
-  if (cfg.autoMode === false) { lastSlot = null; return; }
-  var now = new Date(), slot = modeSlot(now), key = now.toDateString() + '#' + slot;
-  if (!force && key === lastSlot) return;
-  lastSlot = key;
-  var m = slot < 0 ? MODE_BASE : MODE_SCHEDULE[slot].mode;
-  if (m !== curMode) setMode(m, false);
-}
-function applyAutoModeState() {
-  var on = cfg.autoMode !== false, b = $('automode-tog'), txt = '기본 ' + MODE_LBL[MODE_BASE];
-  for (var i = 0; i < MODE_SCHEDULE.length; i++) txt += ' · ' + MODE_SCHEDULE[i].at + ' ' + MODE_LBL[MODE_SCHEDULE[i].mode];
-  $('sched-note').textContent = txt + ' (직접 바꾸면 다음 전환 시각까지 유지)';
-  b.textContent = on ? '켜짐' : '꺼짐'; b.className = on ? 'tog on' : 'tog';
-}
-function toggleAutoMode() {
-  cfg.autoMode = (cfg.autoMode === false); saveCfg(); applyAutoModeState();
-  if (cfg.autoMode) applyModeSchedule(true);
-}
-
 /* 화면이 꺼졌다 켜지는 등으로 스크립트가 멈췄다 다시 돌면(1분 넘게 건너뜀) 자료를 바로 다시 받음 */
 var lastTickMs = 0;
 function tick() {
@@ -542,8 +501,6 @@ function tick() {
     setTimeout(function() { fetchAir(); fetchTimetable(); checkAlarm(); }, 500);
   }
   lastTickMs = nowMs;
-  var curMinute = Math.floor(nowMs / 60000);
-  if (curMinute !== lastModeMinute) { lastModeMinute = curMinute; applyModeSchedule(false); }
   var y = now.getFullYear(), mo = now.getMonth()+1, d = now.getDate(), dw = now.getDay();
   var dateKey = curMode + y + '-' + mo + '-' + d;
   if (dateKey !== lastDateKey) {
@@ -1416,7 +1373,6 @@ if (cfg.sheetsUrl) $('sheets-url').value = cfg.sheetsUrl;
 applyAmpmState(); updateAlarmBtn();
 buildPeriodGrid(); buildTimetableGrid();
 setMode(curMode, false);
-applyAutoModeState(); applyModeSchedule(true);
 applySecState();
 if (cfg.sheetsUrl) { setSheetMsg('저장된 URL 로딩 중...', '#80a0e0'); fetchSheets(); }
 setInterval(tick, 1000);
